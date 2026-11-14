@@ -1,18 +1,22 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"net"
+	"os"
 )
 
 func handleConnection(conn net.Conn) {
 	defer conn.Close()
 	buf := make([]byte, 1024)
-	_, err := conn.Read(buf)
-	if err != nil {
-		return
+	for {
+		_, err := conn.Read(buf)
+		if err != nil {
+			return
+		}
+		conn.Write([]byte("+PONG\r\n"))
 	}
-	conn.Write([]byte("+PONG\r\n"))
 }
 
 func main() {
@@ -25,7 +29,8 @@ func main() {
 	for {
 		conn, err := l.Accept()
 		if err != nil {
-			log.Fatal(err)
+			fmt.Fprintf(os.Stderr, "Cannot accept connection, error: %v\n", err)
+			continue
 		}
 		go handleConnection(conn)
 	}
