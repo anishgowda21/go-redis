@@ -6,20 +6,6 @@ import (
 	"os"
 )
 
-var _ = net.Listen
-var _ = os.Exit
-
-func handleConnection(l net.Listener) {
-	for {
-		conn, err := l.Accept()
-		if err != nil {
-			fmt.Println("Error accepting connection: ", err.Error())
-			os.Exit(1)
-		}
-		conn.Write([]byte("+PONG\r\n"))
-	}
-}
-
 func main() {
 	l, err := net.Listen("tcp", "0.0.0.0:6379")
 	if err != nil {
@@ -27,5 +13,17 @@ func main() {
 		os.Exit(1)
 	}
 
-	handleConnection(l)
+	conn, err := l.Accept()
+	if err != nil {
+		fmt.Println("Error accepting connection: ", err.Error())
+		os.Exit(1)
+	}
+	buf := make([]byte, 1024)
+	for {
+		_, err = conn.Read(buf)
+		if err != nil {
+			break
+		}
+		conn.Write([]byte("+PONG\r\n"))
+	}
 }
