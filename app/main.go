@@ -25,18 +25,17 @@ func handleResp(reader *bufio.Reader, w io.Writer) error {
 
 	switch strings.ToUpper(args[0]) {
 	case "ECHO":
-		handleEcho(args, w)
+		return handleEcho(args, w)
 	case "PING":
 		return reply(w, simpleString("PONG"))
 	case "SET":
-		handleSet(args, w)
+		return handleSet(args, w)
 	case "GET":
-		handleGet(args, w)
+		return handleGet(args, w)
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])
 		return reply(w, errorString(msg))
 	}
-	return nil
 }
 
 func handleConnection(conn net.Conn) {

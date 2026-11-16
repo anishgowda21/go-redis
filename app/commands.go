@@ -1,42 +1,60 @@
 package main
 
-import "io"
+import (
+	"io"
+	"strconv"
+	"strings"
+	"time"
+)
 
 var nullBulk = []byte("$-1\r\n")
 
-func handleEcho(args []string, w io.Writer) {
+func handleEcho(args []string, w io.Writer) error {
 	if len(args) < 2 {
-		reply(w, errorString("ERR wrong number of arguments for 'echo' command"))
-		return
+		return reply(w, errorString("ERR wrong number of arguments for 'echo' command"))
 	}
-	reply(w, bulkString(args[1]))
+	return reply(w, bulkString(args[1]))
 }
 
-func handleSet(args []string, w io.Writer) {
+func handleSet(args []string, w io.Writer) error {
 	if len(args) < 3 {
-		reply(w, errorString("ERR wrong number of arguments for 'set' command"))
-		return
+		return reply(w, errorString("ERR wrong number of arguments for 'set' command"))
 	}
 
-	key, val := args[1], args[2]
+	var ttl time.Duration
+	for i := 3; i+1 < len(args); i += 2 {
+		if i+1 >= len(args) {
+			return reply(w, errorString("ERR syntax error"))
+		}
+		n, err := strconv.Atoi(args[i+1])
+		if err != nil || n <= 0 {
+			return reply(w, errorString("-ERR value is not an integer or out of range"))
+		}
+		switch strings.ToUpper(args[i]) {
+		case "PX":
+			ttl = time.Duration(n) * time.Millisecond
+		case "EX":
+			ttl = time.Duration(n) * time.Second
+		default:
+			return reply(w, errorString("-ERR value is not an integer or out of range"))
+		}
+	}
 
-	store.Set(key, val)
-	reply(w, simpleString("OK"))
+	store.Set(args[1], args[2], ttl)
+	return reply(w, simpleString("OK"))
 }
 
-func handleGet(args []string, w io.Writer) {
+func handleGet(args []string, w io.Writer) error {
 	if len(args) < 2 {
-		reply(w, errorString("ERR wrong number of arguments for 'get' command"))
-		return
+		return reply(w, errorString("ERR wrong number of arguments for 'get' command"))
 	}
 
 	key := args[1]
 
 	val, found := store.Get(key)
 	if !found {
-		reply(w, nullBulk)
-		return
+		return reply(w, nullBulk)
 	}
 
-	reply(w, bulkString(val))
+	return reply(w, bulkString(val))
 }
