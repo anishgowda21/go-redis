@@ -27,14 +27,14 @@ func handleResp(reader *bufio.Reader, w io.Writer) error {
 	case "ECHO":
 		handleEcho(args, w)
 	case "PING":
-		return reply(w, []byte("+PONG\r\n"))
+		return reply(w, simpleString("PONG"))
 	case "SET":
 		handleSet(args, w)
 	case "GET":
 		handleGet(args, w)
 	default:
-		msg := fmt.Sprintf("-ERR unknown command: '%s'\r\n", args[0])
-		return reply(w, []byte(msg))
+		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])
+		return reply(w, errorString(msg))
 	}
 	return nil
 }

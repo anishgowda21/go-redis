@@ -5,9 +5,19 @@ import (
 	"io"
 )
 
-func toSend(msg string) []byte {
+func bulkString(msg string) []byte {
 	l := len(msg)
 	s := fmt.Sprintf("$%d\r\n%s\r\n", l, msg)
+	return []byte(s)
+}
+
+func simpleString(msg string) []byte {
+	s := fmt.Sprintf("+%s\r\n", msg)
+	return []byte(s)
+}
+
+func errorString(msg string) []byte {
+	s := fmt.Sprintf("-%s\r\n", msg)
 	return []byte(s)
 }
 
