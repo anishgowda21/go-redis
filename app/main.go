@@ -11,6 +11,8 @@ import (
 	"strings"
 )
 
+var store = NewStore()
+
 func handleResp(reader *bufio.Reader, w io.Writer) error {
 	args, err := parseRespArray(reader)
 	if err != nil {
@@ -26,6 +28,10 @@ func handleResp(reader *bufio.Reader, w io.Writer) error {
 		handleEcho(args, w)
 	case "PING":
 		return reply(w, []byte("+PONG\r\n"))
+	case "SET":
+		handleSet(args, w)
+	case "GET":
+		handleGet(args, w)
 	default:
 		msg := fmt.Sprintf("-ERR unknown command: '%s'\r\n", args[0])
 		return reply(w, []byte(msg))
