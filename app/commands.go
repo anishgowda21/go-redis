@@ -61,7 +61,7 @@ func handleGet(args []string, w io.Writer) error {
 
 func handleRpush(args []string, w io.Writer) error {
 	if len(args) < 3 {
-		return reply(w, errorString("ERR wrong number of arguments for 'RPUSH' command"))
+		return reply(w, errorString("ERR wrong number of arguments for 'rpush' command"))
 	}
 
 	var n int
@@ -74,4 +74,23 @@ func handleRpush(args []string, w io.Writer) error {
 	}
 
 	return reply(w, respInt(n))
+}
+
+func handleLrange(args []string, w io.Writer) error {
+	if len(args) < 4 {
+		return reply(w, errorString("ERR wrong number of arguments for 'lrange' command"))
+	}
+
+	start, err := strconv.Atoi(args[2])
+	if err != nil {
+		return reply(w, errorString("ERR value is not an integer or out of range"))
+	}
+	end, err := strconv.Atoi(args[3])
+	if err != nil {
+		return reply(w, errorString("ERR value is not an integer or out of range"))
+	}
+
+	list := store.GetList(args[1], start, end)
+
+	return reply(w, respEncodeArray(list))
 }

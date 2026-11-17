@@ -75,3 +75,28 @@ func (s *Store) Append(key, value string) (int, error) {
 	s.data[key] = e
 	return len(list), nil
 }
+
+func (s *Store) GetList(key string, start, end int) []string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	e, ok := s.data[key]
+
+	if !ok {
+		return []string{}
+	}
+
+	list, isList := e.value.([]string)
+
+	if !isList || start >= len(list) || start > end {
+		return []string{}
+	}
+
+	if end >= len(list) {
+		end = len(list) - 1
+	}
+
+	out := make([]string, end-start+1)
+	copy(out, list[start:end+1])
+
+	return out
+}

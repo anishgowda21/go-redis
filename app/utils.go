@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"strings"
 )
 
 func bulkString(msg string) []byte {
@@ -23,6 +24,17 @@ func errorString(msg string) []byte {
 
 func respInt(num int) []byte {
 	return fmt.Appendf([]byte(":"), "%d\r\n", num)
+}
+
+func respEncodeArray(items []string) []byte {
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "*%d\r\n", len(items))
+
+	for _, it := range items {
+		fmt.Fprintf(&sb, "$%d\r\n%s\r\n", len(it), it)
+	}
+
+	return []byte(sb.String())
 }
 
 func reply(w io.Writer, b []byte) error {
