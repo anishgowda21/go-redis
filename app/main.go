@@ -32,6 +32,8 @@ func handleResp(reader *bufio.Reader, w io.Writer) error {
 		return handleSet(args, w)
 	case "GET":
 		return handleGet(args, w)
+	case "LPUSH":
+		return handleLpush(args, w)
 	case "RPUSH":
 		return handleRpush(args, w)
 	case "LRANGE":

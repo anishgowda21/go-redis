@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"slices"
 	"sync"
 	"time"
 )
@@ -55,25 +56,51 @@ func (s *Store) Set(key, value string, ttl time.Duration) {
 	s.data[key] = e
 }
 
-func (s *Store) Append(key, value string) (int, error) {
+func (s *Store) Append(key string, values []string) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	e, ok := s.data[key]
 
+	e, ok := s.data[key]
 	if !ok {
 		e = entry{value: []string{}}
 	}
 
 	list, isList := e.value.([]string)
-
 	if !isList {
 		return 0, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
 	}
 
-	list = append(list, value)
+	list = append(list, values...)
 	e.value = list
 	s.data[key] = e
 	return len(list), nil
+}
+
+func (s *Store) Prepend(key string, values []string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	e, ok := s.data[key]
+	if !ok {
+		e = entry{value: []string{}}
+	}
+
+	list, isList := e.value.([]string)
+	if !isList {
+		return 0, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+	}
+
+	newList := make([]string, 0, len(values)+len(list))
+	for _, it := range slices.Backward(values) {
+		newList = append(newList, it)
+	}
+
+	newList = append(newList, list...)
+
+	e.value = newList
+	s.data[key] = e
+	return len(newList), nil
+
 }
 
 func (s *Store) GetList(key string, start, end int) []string {
