@@ -87,7 +87,25 @@ func (s *Store) GetList(key string, start, end int) []string {
 
 	list, isList := e.value.([]string)
 
-	if !isList || start >= len(list) || start > end {
+	if !isList {
+		return []string{}
+	}
+
+	n := len(list)
+	if start < 0 {
+		start += n
+		if start < 0 {
+			start = 0
+		}
+	}
+	if end < 0 {
+		end += n
+		if end < 0 {
+			return []string{}
+		}
+	}
+
+	if start >= len(list) || start > end {
 		return []string{}
 	}
 
