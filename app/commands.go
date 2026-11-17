@@ -158,7 +158,7 @@ func handleBlpop(args []string, w io.Writer) error {
 		return reply(w, respErrorString("-ERR timeout is not a float or out of range"))
 	}
 
-	timerVal, err := strconv.Atoi(args[2])
+	timerVal, err := strconv.ParseFloat(args[2], 64)
 	if err != nil {
 		return reply(w, respErrorString("ERR value is not an integer or out of range"))
 	}
