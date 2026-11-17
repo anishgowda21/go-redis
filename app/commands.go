@@ -54,7 +54,7 @@ func handleGet(args []string, w io.Writer) error {
 		return reply(w, respErrorString(err.Error()))
 	}
 	if !found {
-		return reply(w, nullBulk)
+		return reply(w, respNullBulkString)
 	}
 
 	return reply(w, respBulkString(val))
@@ -143,7 +143,7 @@ func handleLpop(args []string, w io.Writer) error {
 	}
 
 	if !ok {
-		return reply(w, nullBulk)
+		return reply(w, respNullBulkString)
 	}
 
 	if len(s) > 1 {
@@ -168,7 +168,7 @@ func handleBlpop(args []string, w io.Writer) error {
 	s, ok := store.BPop(args[1], timer)
 
 	if !ok {
-		return reply(w, nullBulk)
+		return reply(w, respNullArray)
 	}
 
 	return reply(w, respArray([]string{args[1], s}))

@@ -6,7 +6,8 @@ import (
 	"strings"
 )
 
-var nullBulk = []byte("$-1\r\n")
+var respNullBulkString = []byte("$-1\r\n")
+var respNullArray = []byte("*-1\r\n")
 
 func respBulkString(msg string) []byte {
 	l := len(msg)
