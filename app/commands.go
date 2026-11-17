@@ -64,9 +64,13 @@ func handleRpush(args []string, w io.Writer) error {
 		return reply(w, errorString("ERR wrong number of arguments for 'RPUSH' command"))
 	}
 
-	n, err := store.Append(args[1], args[2])
-	if err != nil {
-		return reply(w, errorString(err.Error()))
+	var n int
+	var err error
+	for _, val := range args[2:] {
+		n, err = store.Append(args[1], val)
+		if err != nil {
+			return reply(w, errorString(err.Error()))
+		}
 	}
 
 	return reply(w, respInt(n))
