@@ -152,3 +152,24 @@ func handleLpop(args []string, w io.Writer) error {
 
 	return reply(w, respBulkString(s[0]))
 }
+
+func handleBlpop(args []string, w io.Writer) error {
+	if len(args) < 3 {
+		return reply(w, respErrorString("-ERR timeout is not a float or out of range"))
+	}
+
+	timerVal, err := strconv.Atoi(args[2])
+	if err != nil {
+		return reply(w, respErrorString("ERR value is not an integer or out of range"))
+	}
+
+	timer := time.Duration(timerVal) * time.Second
+
+	s, ok := store.BPop(args[1], timer)
+
+	if !ok {
+		return reply(w, nullBulk)
+	}
+
+	return reply(w, respArray([]string{args[1], s}))
+}
