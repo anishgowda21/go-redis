@@ -58,3 +58,16 @@ func handleGet(args []string, w io.Writer) error {
 
 	return reply(w, bulkString(val))
 }
+
+func handleRpush(args []string, w io.Writer) error {
+	if len(args) < 3 {
+		return reply(w, errorString("ERR wrong number of arguments for 'RPUSH' command"))
+	}
+
+	n, err := store.Append(args[1], args[2])
+	if err != nil {
+		return reply(w, errorString(err.Error()))
+	}
+
+	return reply(w, respInt(n))
+}

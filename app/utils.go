@@ -21,6 +21,10 @@ func errorString(msg string) []byte {
 	return []byte(s)
 }
 
+func respInt(num int) []byte {
+	return fmt.Appendf([]byte(":"), "%d\r\n", num)
+}
+
 func reply(w io.Writer, b []byte) error {
 	_, err := w.Write(b)
 	return err

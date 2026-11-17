@@ -1,12 +1,13 @@
 package main
 
 import (
+	"errors"
 	"sync"
 	"time"
 )
 
 type entry struct {
-	value     string
+	value     any
 	expiresAt time.Time
 }
 
@@ -23,7 +24,6 @@ func (s *Store) Get(key string) (string, bool) {
 	s.mu.RLock()
 	e, ok := s.data[key]
 	s.mu.RUnlock()
-
 	if !ok {
 		return "", false
 	}
@@ -36,7 +36,12 @@ func (s *Store) Get(key string) (string, bool) {
 		s.mu.Unlock()
 		return "", false
 	}
-	return e.value, true
+
+	v, isString := e.value.(string)
+	if !isString {
+		return "", false
+	}
+	return v, true
 }
 
 func (s *Store) Set(key, value string, ttl time.Duration) {
@@ -48,4 +53,25 @@ func (s *Store) Set(key, value string, ttl time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.data[key] = e
+}
+
+func (s *Store) Append(key, value string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, ok := s.data[key]
+
+	if !ok {
+		e = entry{value: []string{}}
+	}
+
+	list, isList := e.value.([]string)
+
+	if !isList {
+		return 0, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+	}
+
+	list = append(list, value)
+	e.value = list
+	s.data[key] = e
+	return len(list), nil
 }
