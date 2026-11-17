@@ -27,7 +27,7 @@ func handleResp(reader *bufio.Reader, w io.Writer) error {
 	case "ECHO":
 		return handleEcho(args, w)
 	case "PING":
-		return reply(w, simpleString("PONG"))
+		return reply(w, respSimpleString("PONG"))
 	case "SET":
 		return handleSet(args, w)
 	case "GET":
@@ -38,9 +38,11 @@ func handleResp(reader *bufio.Reader, w io.Writer) error {
 		return handleRpush(args, w)
 	case "LRANGE":
 		return handleLrange(args, w)
+	case "LLEN":
+		return handleLlen(args, w)
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])
-		return reply(w, errorString(msg))
+		return reply(w, respErrorString(msg))
 	}
 }
 

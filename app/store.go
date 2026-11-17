@@ -21,12 +21,12 @@ func NewStore() *Store {
 	return &Store{data: make(map[string]entry)}
 }
 
-func (s *Store) Get(key string) (string, bool) {
+func (s *Store) Get(key string) (string, bool, error) {
 	s.mu.RLock()
 	e, ok := s.data[key]
 	s.mu.RUnlock()
 	if !ok {
-		return "", false
+		return "", false, nil
 	}
 
 	if !e.expiresAt.IsZero() && time.Now().After(e.expiresAt) {
@@ -35,14 +35,14 @@ func (s *Store) Get(key string) (string, bool) {
 			delete(s.data, key)
 		}
 		s.mu.Unlock()
-		return "", false
+		return "", false, nil
 	}
 
 	v, isString := e.value.(string)
 	if !isString {
-		return "", false
+		return "", false, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
 	}
-	return v, true
+	return v, true, nil
 }
 
 func (s *Store) Set(key, value string, ttl time.Duration) {
@@ -144,4 +144,20 @@ func (s *Store) GetList(key string, start, end int) []string {
 	copy(out, list[start:end+1])
 
 	return out
+}
+
+func (s *Store) ListLen(key string) (int, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	e, ok := s.data[key]
+	if !ok {
+		return 0, nil
+	}
+
+	list, isList := e.value.([]string)
+	if !isList {
+		return 0, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+	}
+	return len(list), nil
 }
