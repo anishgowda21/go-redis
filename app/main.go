@@ -40,6 +40,8 @@ func handleResp(reader *bufio.Reader, w io.Writer) error {
 		return handleLrange(args, w)
 	case "LLEN":
 		return handleLlen(args, w)
+	case "LPOP":
+		return handleLpop(args, w)
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])
 		return reply(w, respErrorString(msg))

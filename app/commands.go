@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-var nullBulk = []byte("$-1\r\n")
+
 
 func handleEcho(args []string, w io.Writer) error {
 	if len(args) < 2 {
@@ -118,4 +118,21 @@ func handleLlen(args []string, w io.Writer) error {
 	}
 
 	return reply(w, respInt(n))
+}
+
+func handleLpop(args []string, w io.Writer) error {
+	if len(args) < 2 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'lpop' command"))
+	}
+
+	s, ok, err := store.ListPop(args[1])
+	if err != nil {
+		return reply(w, respErrorString("ERR value is not an integer or out of range"))
+	}
+
+	if !ok {
+		return reply(w, nullBulk)
+	}
+
+	return reply(w, respBulkString(s))
 }

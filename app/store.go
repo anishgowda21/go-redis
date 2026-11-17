@@ -161,3 +161,35 @@ func (s *Store) ListLen(key string) (int, error) {
 	}
 	return len(list), nil
 }
+
+func (s *Store) ListPop(key string) (string, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	e, ok := s.data[key]
+	if !ok {
+		return "", false, nil
+	}
+
+	list, isList := e.value.([]string)
+	if !isList {
+		return "", false, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+	}
+
+	if len(list) == 0 {
+		delete(s.data, key)
+		return "", false, nil
+	}
+
+	v := list[0]
+	list[0] = ""
+	list = list[1:]
+
+	if len(list) == 0 {
+		delete(s.data, key)
+	} else {
+		e.value = list
+		s.data[key] = e
+	}
+	return v, true, nil
+}

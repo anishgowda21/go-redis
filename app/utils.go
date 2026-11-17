@@ -6,6 +6,8 @@ import (
 	"strings"
 )
 
+var nullBulk = []byte("$-1\r\n")
+
 func respBulkString(msg string) []byte {
 	l := len(msg)
 	s := fmt.Sprintf("$%d\r\n%s\r\n", l, msg)
