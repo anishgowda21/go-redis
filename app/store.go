@@ -162,28 +162,34 @@ func (s *Store) ListLen(key string) (int, error) {
 	return len(list), nil
 }
 
-func (s *Store) ListPop(key string) (string, bool, error) {
+func (s *Store) ListPop(key string, count int) ([]string, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	e, ok := s.data[key]
 	if !ok {
-		return "", false, nil
+		return nil, false, nil
 	}
 
 	list, isList := e.value.([]string)
 	if !isList {
-		return "", false, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+		return nil, false, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
 	}
 
 	if len(list) == 0 {
 		delete(s.data, key)
-		return "", false, nil
+		return nil, false, nil
 	}
 
-	v := list[0]
-	list[0] = ""
-	list = list[1:]
+	count = min(count, len(list))
+	v := make([]string, count)
+	copy(v, list[:count])
+
+	for i := range count {
+		list[i] = ""
+	}
+
+	list = list[count:]
 
 	if len(list) == 0 {
 		delete(s.data, key)

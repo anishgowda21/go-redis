@@ -7,8 +7,6 @@ import (
 	"time"
 )
 
-
-
 func handleEcho(args []string, w io.Writer) error {
 	if len(args) < 2 {
 		return reply(w, respErrorString("ERR wrong number of arguments for 'echo' command"))
@@ -125,7 +123,21 @@ func handleLpop(args []string, w io.Writer) error {
 		return reply(w, respErrorString("ERR wrong number of arguments for 'lpop' command"))
 	}
 
-	s, ok, err := store.ListPop(args[1])
+	popCount := 1
+
+	if len(args) == 3 {
+		n, err := strconv.Atoi(args[2])
+		if err != nil {
+			return reply(w, respErrorString("ERR value is not an integer or out of range"))
+		}
+		if n < 0 {
+			return reply(w, respErrorString("ERR value is out of range, must be positive"))
+		}
+
+		popCount = n
+	}
+
+	s, ok, err := store.ListPop(args[1], popCount)
 	if err != nil {
 		return reply(w, respErrorString("ERR value is not an integer or out of range"))
 	}
@@ -134,5 +146,5 @@ func handleLpop(args []string, w io.Writer) error {
 		return reply(w, nullBulk)
 	}
 
-	return reply(w, respBulkString(s))
+	return reply(w, respArray(s))
 }
