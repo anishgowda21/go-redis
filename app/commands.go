@@ -146,5 +146,9 @@ func handleLpop(args []string, w io.Writer) error {
 		return reply(w, nullBulk)
 	}
 
-	return reply(w, respArray(s))
+	if len(s) > 1 {
+		return reply(w, respArray(s))
+	}
+
+	return reply(w, respBulkString(s[0]))
 }
