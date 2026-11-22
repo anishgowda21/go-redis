@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type Stream struct {
@@ -102,7 +103,14 @@ func (s *Store) XAdd(key, reqID string, fields []string) (string, error) {
 		return "", errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
 	}
 
-	if req.autoSeq {
+	if req.autoAll {
+		now := time.Now().UnixMilli()
+		if len(stream.entries) > 0 && now <= stream.lastID.ms {
+			req.id = StreamID{ms: stream.lastID.ms, seq: stream.lastID.seq + 1}
+		} else {
+			req.id = StreamID{ms: now, seq: 0}
+		}
+	} else if req.autoSeq {
 		switch {
 		case req.id.ms == stream.lastID.ms && len(stream.entries) > 0:
 			req.id.seq = stream.lastID.seq + 1
