@@ -23,22 +23,40 @@ type StreamID struct {
 	seq int64
 }
 
-func ParseStreamID(s string) (StreamID, error) {
+type XAddID struct {
+	id      StreamID
+	autoSeq bool // "ms-*"
+	autoAll bool // "*"
+}
+
+func ParseXAddID(s string) (XAddID, error) {
+	if s == "*" {
+		return XAddID{autoAll: true}, nil
+	}
+
 	msStr, seqStr, found := strings.Cut(s, "-")
 
 	if !found {
-		return StreamID{}, errors.New("ERR Invalid stream ID specified as stream command argument")
-
+		return XAddID{}, errors.New("ERR Invalid stream ID specified as stream command argument")
 	}
 
-	ms, err1 := strconv.ParseInt(msStr, 10, 64)
-	seq, err2 := strconv.ParseInt(seqStr, 10, 64)
+	ms, err := strconv.ParseInt(msStr, 10, 64)
 
-	if err1 != nil || err2 != nil {
-		return StreamID{}, errors.New("ERR Invalid stream ID specified as stream command argument")
+	if err != nil {
+		return XAddID{}, errors.New("ERR Invalid stream ID specified as stream command argument")
 	}
 
-	return StreamID{ms, seq}, nil
+	if seqStr == "*" {
+		return XAddID{id: StreamID{ms: ms}, autoSeq: true}, nil
+	}
+
+	seq, err := strconv.ParseInt(seqStr, 10, 64)
+
+	if err != nil {
+		return XAddID{}, errors.New("ERR Invalid stream ID specified as stream command argument")
+	}
+
+	return XAddID{id: StreamID{ms, seq}}, nil
 }
 
 func (a StreamID) Compare(b StreamID) int {
@@ -63,9 +81,15 @@ func (a StreamID) String() string {
 	return fmt.Sprintf("%d-%d", a.ms, a.seq)
 }
 
-func (s *Store) XAdd(key string, id StreamID, fields []string) (string, error) {
+func (s *Store) XAdd(key, reqID string, fields []string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	req, err := ParseXAddID(reqID)
+
+	if err != nil {
+		return "", err
+	}
 
 	e, ok := s.data[key]
 	if !ok {
@@ -77,6 +101,19 @@ func (s *Store) XAdd(key string, id StreamID, fields []string) (string, error) {
 	if !isStream {
 		return "", errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
 	}
+
+	if req.autoSeq {
+		switch {
+		case req.id.ms == stream.lastID.ms && len(stream.entries) > 0:
+			req.id.seq = stream.lastID.seq + 1
+		case req.id.ms == 0:
+			req.id.seq = 1
+		default:
+			req.id.seq = 0
+		}
+	}
+
+	id := req.id
 
 	if id.ms == 0 && id.seq == 0 {
 		return "", errors.New("ERR The ID specified in XADD must be greater than 0-0")

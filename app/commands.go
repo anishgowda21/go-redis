@@ -5,8 +5,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/codecrafters-io/redis-starter-go/app/internal/store"
 )
 
 func handleEcho(args []string, w io.Writer) error {
@@ -192,10 +190,8 @@ func handleXadd(args []string, w io.Writer) error {
 	}
 
 	key := args[1]
-	id, err := store.ParseStreamID(args[2])
-	if err != nil {
-		return reply(w, respErrorString(err.Error()))
-	}
+	id := args[2]
+
 	fields := args[3:]
 
 	sId, err := rStore.XAdd(key, id, fields)
