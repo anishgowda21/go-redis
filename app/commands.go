@@ -179,14 +179,28 @@ func handleType(args []string, w io.Writer) error {
 		return reply(w, respErrorString("ERR wrong number of arguments for 'type' command"))
 	}
 
-	_, found, err := store.Get(args[1])
+	keyType := store.Type(args[1])
+
+	return reply(w, respSimpleString(keyType))
+}
+
+func handleXadd(args []string, w io.Writer) error {
+	if len(args) < 5 || len(args)%2 == 0 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'xadd' command"))
+	}
+
+	key := args[1]
+	id, err := ParseStreamID(args[2])
+	if err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+	fields := args[3:]
+
+	sId, err := store.XAdd(key, id, fields)
 	if err != nil {
 		return reply(w, respErrorString(err.Error()))
 	}
 
-	if !found {
-		return reply(w, respSimpleString("none"))
-	}
+	return reply(w, respBulkString(sId))
 
-	return reply(w, respSimpleString("string"))
 }
