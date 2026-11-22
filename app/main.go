@@ -9,9 +9,11 @@ import (
 	"net"
 	"os"
 	"strings"
+
+	"github.com/codecrafters-io/redis-starter-go/app/internal/store"
 )
 
-var store = NewStore()
+var rStore = store.NewStore()
 
 func handleResp(reader *bufio.Reader, w io.Writer) error {
 	args, err := parseRespArray(reader)

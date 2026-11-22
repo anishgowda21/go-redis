@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/codecrafters-io/redis-starter-go/app/internal/store"
 )
 
 func handleEcho(args []string, w io.Writer) error {
@@ -38,7 +40,7 @@ func handleSet(args []string, w io.Writer) error {
 		}
 	}
 
-	store.Set(args[1], args[2], ttl)
+	rStore.Set(args[1], args[2], ttl)
 	return reply(w, respSimpleString("OK"))
 }
 
@@ -49,7 +51,7 @@ func handleGet(args []string, w io.Writer) error {
 
 	key := args[1]
 
-	val, found, err := store.Get(key)
+	val, found, err := rStore.Get(key)
 	if err != nil {
 		return reply(w, respErrorString(err.Error()))
 	}
@@ -65,7 +67,7 @@ func handleRpush(args []string, w io.Writer) error {
 		return reply(w, respErrorString("ERR wrong number of arguments for 'rpush' command"))
 	}
 
-	n, err := store.Append(args[1], args[2:])
+	n, err := rStore.Append(args[1], args[2:])
 	if err != nil {
 		return reply(w, respErrorString(err.Error()))
 	}
@@ -78,7 +80,7 @@ func handleLpush(args []string, w io.Writer) error {
 		return reply(w, respErrorString("ERR wrong number of arguments for 'lpush' command"))
 	}
 
-	n, err := store.Prepend(args[1], args[2:])
+	n, err := rStore.Prepend(args[1], args[2:])
 	if err != nil {
 		return reply(w, respErrorString(err.Error()))
 	}
@@ -100,7 +102,7 @@ func handleLrange(args []string, w io.Writer) error {
 		return reply(w, respErrorString("ERR value is not an integer or out of range"))
 	}
 
-	list := store.GetList(args[1], start, end)
+	list := rStore.GetList(args[1], start, end)
 
 	return reply(w, respArray(list))
 }
@@ -110,7 +112,7 @@ func handleLlen(args []string, w io.Writer) error {
 		return reply(w, respErrorString("ERR wrong number of arguments for 'llen' command"))
 	}
 
-	n, err := store.ListLen(args[1])
+	n, err := rStore.ListLen(args[1])
 	if err != nil {
 		return reply(w, respErrorString("ERR value is not an integer or out of range"))
 	}
@@ -137,7 +139,7 @@ func handleLpop(args []string, w io.Writer) error {
 		popCount = n
 	}
 
-	s, ok, err := store.ListPop(args[1], popCount)
+	s, ok, err := rStore.ListPop(args[1], popCount)
 	if err != nil {
 		return reply(w, respErrorString("ERR value is not an integer or out of range"))
 	}
@@ -165,7 +167,7 @@ func handleBlpop(args []string, w io.Writer) error {
 
 	timer := time.Duration(timerVal * float64(time.Second))
 
-	s, ok := store.BPop(args[1], timer)
+	s, ok := rStore.BPop(args[1], timer)
 
 	if !ok {
 		return reply(w, respNullArray)
@@ -179,7 +181,7 @@ func handleType(args []string, w io.Writer) error {
 		return reply(w, respErrorString("ERR wrong number of arguments for 'type' command"))
 	}
 
-	keyType := store.Type(args[1])
+	keyType := rStore.Type(args[1])
 
 	return reply(w, respSimpleString(keyType))
 }
@@ -190,13 +192,13 @@ func handleXadd(args []string, w io.Writer) error {
 	}
 
 	key := args[1]
-	id, err := ParseStreamID(args[2])
+	id, err := store.ParseStreamID(args[2])
 	if err != nil {
 		return reply(w, respErrorString(err.Error()))
 	}
 	fields := args[3:]
 
-	sId, err := store.XAdd(key, id, fields)
+	sId, err := rStore.XAdd(key, id, fields)
 	if err != nil {
 		return reply(w, respErrorString(err.Error()))
 	}
