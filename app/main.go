@@ -12,6 +12,7 @@ import (
 	"net"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/codecrafters-io/redis-starter-go/app/internal/store"
 )
@@ -22,6 +23,7 @@ type connState struct {
 	inMulti bool
 	queue   [][]string
 	watched map[string]uint64
+	conn    net.Conn
 }
 
 type serverConfig struct {
@@ -36,6 +38,20 @@ const emptyRDBHex = "524544495330303131fa0972656469732d76657205372e322e30fa0a726
 
 var config = serverConfig{role: "master", port: "6379"}
 
+var (
+	replicasMu sync.Mutex
+	replicas   []net.Conn
+)
+
+func propagate(args []string) {
+	data := respArray(args)
+	replicasMu.Lock()
+	defer replicasMu.Unlock()
+	for _, c := range replicas {
+		c.Write(data)
+	}
+}
+
 func dispatch(args []string, w io.Writer) error {
 	switch strings.ToUpper(args[0]) {
 	case "ECHO":
@@ -43,44 +59,63 @@ func dispatch(args []string, w io.Writer) error {
 	case "PING":
 		return reply(w, respSimpleString("PONG"))
 	case "SET":
-		return handleSet(args, w)
+		err := handleSet(args, w)
+		if config.role == "master" {
+			propagate(args)
+		}
+		return err
 	case "GET":
 		return handleGet(args, w)
 	case "LPUSH":
-		return handleLpush(args, w)
+		err := handleLpush(args, w)
+		if config.role == "master" {
+			propagate(args)
+		}
+		return err
 	case "RPUSH":
-		return handleRpush(args, w)
+		err := handleRpush(args, w)
+		if config.role == "master" {
+			propagate(args)
+		}
+		return err
 	case "LRANGE":
 		return handleLrange(args, w)
 	case "LLEN":
 		return handleLlen(args, w)
 	case "LPOP":
-		return handleLpop(args, w)
+		err := handleLpop(args, w)
+		if config.role == "master" {
+			propagate(args)
+		}
+		return err
 	case "BLPOP":
-		return handleBlpop(args, w)
+		err := handleBlpop(args, w)
+		if config.role == "master" {
+			propagate(args)
+		}
+		return err
 	case "TYPE":
 		return handleType(args, w)
 	case "XADD":
-		return handleXadd(args, w)
+		err := handleXadd(args, w)
+		if config.role == "master" {
+			propagate(args)
+		}
+		return err
 	case "XRANGE":
 		return handleXrange(args, w)
 	case "XREAD":
 		return handleXread(args, w)
 	case "INCR":
-		return handleIncr(args, w)
+		err := handleIncr(args, w)
+		if config.role == "master" {
+			propagate(args)
+		}
+		return err
 	case "INFO":
 		return handleInfo(args, w)
 	case "REPLCONF":
 		return reply(w, []byte("+OK\r\n"))
-	case "PSYNC":
-		rdb, _ := hex.DecodeString(emptyRDBHex)
-
-		if err := reply(w, []byte("+FULLRESYNC "+replID+" 0\r\n")); err != nil {
-			return err
-		}
-
-		header := fmt.Sprintf("$%d\r\n", len(rdb))
-		return reply(w, append([]byte(header), rdb...))
 
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])
@@ -160,6 +195,22 @@ func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
 		state.watched = nil
 		return reply(w, respSimpleString("OK"))
 
+	case cmd == "PSYNC":
+		rdb, _ := hex.DecodeString(emptyRDBHex)
+
+		if err := reply(w, []byte("+FULLRESYNC "+replID+" 0\r\n")); err != nil {
+			return err
+		}
+
+		header := fmt.Sprintf("$%d\r\n", len(rdb))
+		if err := reply(w, append([]byte(header), rdb...)); err != nil {
+			return err
+		}
+		replicasMu.Lock()
+		replicas = append(replicas, state.conn)
+		replicasMu.Unlock()
+		return nil
+
 	case state.inMulti:
 		state.queue = append(state.queue, args)
 		return reply(w, respSimpleString("QUEUED"))
@@ -172,7 +223,7 @@ func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
 func handleConnection(conn net.Conn) {
 	defer conn.Close()
 	reader := bufio.NewReader(conn)
-	state := &connState{}
+	state := &connState{conn: conn}
 	for {
 		err := handleResp(reader, conn, state)
 		if err != nil {
@@ -210,9 +261,19 @@ func main() {
 
 	if config.role == "slave" {
 		go func() {
-			if _, _, err := connectToMaster(); err != nil {
+			conn, reader, err := connectToMaster()
+			if err != nil {
 				log.Printf("replication handshake failed: %v", err)
 			}
+			defer conn.Close()
+
+			state := &connState{}
+			for {
+				if err := handleResp(reader, io.Discard, state); err != nil {
+					return
+				}
+			}
+
 		}()
 	}
 

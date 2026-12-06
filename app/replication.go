@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"net"
+	"strconv"
 	"strings"
 )
 
@@ -50,6 +51,19 @@ func connectToMaster() (net.Conn, *bufio.Reader, error) {
 		return fail(err)
 	} else if !strings.HasPrefix(r, "+FULLRESYNC") {
 		return fail(fmt.Errorf("PSYNC: unexpected reply %q", r))
+	}
+
+	line, err := reader.ReadString('\n')
+	if err != nil {
+		return fail(err)
+	}
+
+	n, err := strconv.Atoi(strings.TrimSpace(line[1:]))
+	if err != nil {
+		return fail(err)
+	}
+	if _, err := reader.Discard(n); err != nil {
+		return fail(err)
 	}
 
 	return conn, reader, nil
