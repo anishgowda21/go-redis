@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -74,12 +75,29 @@ func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
 		state.inMulti = true
 		return reply(w, respSimpleString("OK"))
 
+	case cmd == "EXEC":
+		if !state.inMulti {
+			return reply(w, respErrorString("ERR EXEC without MULTI"))
+		}
+
+		queued := state.queue
+		state.inMulti, state.queue = false, nil
+
+		var out bytes.Buffer
+
+		fmt.Fprintf(&out, "*%d\r\n", len(queued))
+		for _, q := range queued {
+			dispatch(q, &out)
+		}
+		return reply(w, out.Bytes())
+
 	case state.inMulti:
 		state.queue = append(state.queue, args)
 		return reply(w, respSimpleString("QUEUED"))
 	default:
 		return dispatch(args, w)
 	}
+
 }
 
 func handleConnection(conn net.Conn) {
