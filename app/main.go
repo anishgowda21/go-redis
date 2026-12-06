@@ -23,6 +23,15 @@ type connState struct {
 	watched map[string]uint64
 }
 
+type serverConfig struct {
+	role       string
+	masterHost string
+	masterPort string
+	port       string
+}
+
+var config = serverConfig{role: "master", port: "6379"}
+
 func dispatch(args []string, w io.Writer) error {
 	switch strings.ToUpper(args[0]) {
 	case "ECHO":
@@ -160,10 +169,22 @@ func handleConnection(conn net.Conn) {
 }
 
 func main() {
-	port := flag.Int("port", 6379, "cutom port")
+	port := flag.Int("port", 6379, "port to listen on")
+	replicaof := flag.String("replicaof", "", `"<host> <port>" of the master`)
 	flag.Parse()
 
-	listenUrl := fmt.Sprintf("0.0.0.0:%d", *port)
+	config.port = fmt.Sprintf("%d", *port)
+	if *replicaof != "" {
+		host, p, ok := strings.Cut(*replicaof, " ")
+		if !ok {
+			log.Fatal("invalid --replicaof, expected \"<host> <port>\"")
+		}
+
+		config.role = "slave"
+		config.masterHost, config.masterPort = host, p
+	}
+
+	listenUrl := fmt.Sprintf("0.0.0.0:%s", config.port)
 	fmt.Fprintf(os.Stderr, "Listing on %s\n", listenUrl)
 	l, err := net.Listen("tcp", listenUrl)
 	if err != nil {

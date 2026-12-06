@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"io"
 	"strconv"
 	"strings"
@@ -293,6 +294,9 @@ func handleIncr(args []string, w io.Writer) error {
 }
 
 func handleInfo(_ []string, w io.Writer) error {
-	body := "# Replication\r\nrole:master"
-	return reply(w, respBulkString(body))
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "# Replication\r\n")
+	fmt.Fprintf(&sb, "role:%s", config.role)
+
+	return reply(w, respBulkString(sb.String()))
 }
