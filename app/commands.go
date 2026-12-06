@@ -2,6 +2,7 @@ package main
 
 import (
 	"io"
+	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -213,6 +214,25 @@ func handleXrange(args []string, w io.Writer) error {
 	end := args[3]
 
 	out, err := rStore.XRange(key, start, end)
+	if err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+
+	return reply(w, out)
+
+}
+
+func handleXread(args []string, w io.Writer) error {
+	if len(args) < 4 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'xread' command"))
+	}
+
+	log.Println(args)
+
+	key := args[2]
+	start := args[3]
+
+	out, err := rStore.XRead(key, start)
 	if err != nil {
 		return reply(w, respErrorString(err.Error()))
 	}

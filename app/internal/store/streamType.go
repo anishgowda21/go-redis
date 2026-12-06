@@ -230,3 +230,39 @@ func (s *Store) XRange(key, start, end string) ([]byte, error) {
 
 	return respEncodeStreamEntries(out), nil
 }
+
+func (s *Store) XRead(key, start string) ([]byte, error) {
+	if start == "-" || start == "+" {
+		return nil, errors.New("ERR Invalid stream ID specified as stream command argument")
+	}
+
+	startStream, err := parseRangeID(start, false)
+
+	if err != nil {
+		return nil, err
+	}
+
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	e, ok := s.data[key]
+	out := []StreamEntry{}
+
+	if !ok {
+		return respEncodeStreamEntries(out), nil
+	}
+
+	stream, isStream := e.value.(*Stream)
+
+	if !isStream {
+		return nil, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+	}
+
+	for _, en := range stream.entries {
+		if en.id.compare(startStream) > 0 {
+			out = append(out, en)
+		}
+	}
+
+	return respEncodeStreamEntries(out), nil
+}

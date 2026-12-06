@@ -52,6 +52,8 @@ func handleResp(reader *bufio.Reader, w io.Writer) error {
 		return handleXadd(args, w)
 	case "XRANGE":
 		return handleXrange(args, w)
+	case "XREAD":
+		return handleXread(args, w)
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])
 		return reply(w, respErrorString(msg))
