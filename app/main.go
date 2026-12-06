@@ -41,17 +41,28 @@ const emptyRDBHex = "524544495330303131fa0972656469732d76657205372e322e30fa0a726
 
 var config = serverConfig{role: "master", port: "6379"}
 
+type replica struct {
+	conn   net.Conn
+	offset int
+}
+
 var (
-	replicasMu sync.Mutex
-	replicas   []net.Conn
+	replicasMu   sync.Mutex
+	replicas     []*replica
+	masterOffset int
+	ackSignal    = make(chan struct{}, 1)
 )
 
 func propagate(args []string) {
 	data := respArray(args)
 	replicasMu.Lock()
 	defer replicasMu.Unlock()
-	for _, c := range replicas {
-		c.Write(data)
+	if len(replicas) == 0 {
+		return
+	}
+	masterOffset += len(data)
+	for _, r := range replicas {
+		r.conn.Write(data)
 	}
 }
 
@@ -215,8 +226,30 @@ func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
 			return err
 		}
 		replicasMu.Lock()
-		replicas = append(replicas, state.conn)
+		replicas = append(replicas, &replica{conn: state.conn})
 		replicasMu.Unlock()
+		return nil
+
+	case cmd == "REPLCONF" && len(args) >= 3 && strings.EqualFold(args[1], "ACK") && state.conn != nil:
+		n, err := strconv.Atoi(args[2])
+		if err != nil {
+			return nil
+		}
+
+		replicasMu.Lock()
+		for _, r := range replicas {
+			if r.conn == state.conn {
+				r.offset = n
+			}
+		}
+
+		replicasMu.Unlock()
+
+		select {
+		case ackSignal <- struct{}{}:
+		default:
+		}
+
 		return nil
 
 	case cmd == "REPLCONF" && len(args) >= 3 && strings.EqualFold(args[1], "GETACK") && state.masterConn != nil:

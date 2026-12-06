@@ -309,10 +309,59 @@ func handleWait(args []string, w io.Writer) error {
 	if len(args) != 3 {
 		return reply(w, respErrorString("ERR wrong number of arguments for 'wait' command"))
 	}
+	need, err1 := strconv.Atoi(args[1])
+	ms, err2 := strconv.Atoi(args[2])
+
+	if err1 != nil || err2 != nil {
+		return reply(w, respErrorString("ERR value is not an integer or out of range"))
+	}
 
 	replicasMu.Lock()
-	n := len(replicas)
+	target := masterOffset
+
+	if target == 0 {
+		n := len(replicas)
+		replicasMu.Unlock()
+		return reply(w, respInt(n))
+	}
+
+	getack := respArray([]string{"REPLCONF", "GETACK", "*"})
+	for _, r := range replicas {
+		r.conn.Write(getack)
+	}
+
+	masterOffset += len(getack)
 	replicasMu.Unlock()
 
-	return reply(w, respInt(n))
+	count := func() int {
+		replicasMu.Lock()
+		defer replicasMu.Unlock()
+		c := 0
+		for _, r := range replicas {
+			if r.offset >= target {
+				c++
+			}
+		}
+		return c
+	}
+
+	var timer <-chan time.Time
+
+	if ms > 0 {
+		t := time.NewTimer(time.Duration(ms) * time.Millisecond)
+		defer t.Stop()
+		timer = t.C
+	}
+
+	for {
+		if c := count(); c >= need {
+			return reply(w, respInt(c))
+		}
+
+		select {
+		case <-ackSignal:
+		case <-timer:
+			return reply(w, respInt(count()))
+		}
+	}
 }
