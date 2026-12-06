@@ -91,6 +91,14 @@ func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
 		}
 		return reply(w, out.Bytes())
 
+	case cmd == "DISCARD":
+		if !state.inMulti {
+			return reply(w, respErrorString("ERR DISCARD without MULTI"))
+		}
+
+		state.inMulti, state.queue = false, nil
+		return reply(w, respSimpleString("OK"))
+
 	case state.inMulti:
 		state.queue = append(state.queue, args)
 		return reply(w, respSimpleString("QUEUED"))
