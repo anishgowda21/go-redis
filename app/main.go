@@ -20,10 +20,11 @@ import (
 var rStore = store.NewStore()
 
 type connState struct {
-	inMulti bool
-	queue   [][]string
-	watched map[string]uint64
-	conn    net.Conn
+	inMulti    bool
+	queue      [][]string
+	watched    map[string]uint64
+	conn       net.Conn
+	masterConn net.Conn
 }
 
 type serverConfig struct {
@@ -211,6 +212,14 @@ func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
 		replicasMu.Unlock()
 		return nil
 
+	case cmd == "REPLCONF" && len(args) >= 3:
+		if strings.EqualFold(args[1], "GETACK") && state.masterConn != nil {
+			ack := respArray([]string{"REPLCONF", "ACK", "0"})
+			_, err := state.masterConn.Write(ack)
+			return err
+		}
+		return nil
+
 	case state.inMulti:
 		state.queue = append(state.queue, args)
 		return reply(w, respSimpleString("QUEUED"))
@@ -267,7 +276,7 @@ func main() {
 			}
 			defer conn.Close()
 
-			state := &connState{}
+			state := &connState{masterConn: conn}
 			for {
 				if err := handleResp(reader, io.Discard, state); err != nil {
 					return
