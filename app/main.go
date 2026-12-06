@@ -212,13 +212,10 @@ func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
 		replicasMu.Unlock()
 		return nil
 
-	case cmd == "REPLCONF" && len(args) >= 3:
-		if strings.EqualFold(args[1], "GETACK") && state.masterConn != nil {
-			ack := respArray([]string{"REPLCONF", "ACK", "0"})
-			_, err := state.masterConn.Write(ack)
-			return err
-		}
-		return nil
+	case cmd == "REPLCONF" && len(args) >= 3 && strings.EqualFold(args[1], "GETACK") && state.masterConn != nil:
+		ack := respArray([]string{"REPLCONF", "ACK", "0"})
+		_, err := state.masterConn.Write(ack)
+		return err
 
 	case state.inMulti:
 		state.queue = append(state.queue, args)
