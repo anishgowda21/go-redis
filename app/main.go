@@ -11,6 +11,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -25,6 +26,7 @@ type connState struct {
 	watched    map[string]uint64
 	conn       net.Conn
 	masterConn net.Conn
+	offset     int
 }
 
 type serverConfig struct {
@@ -133,6 +135,9 @@ func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
 	if len(args) == 0 {
 		return nil
 	}
+	if state.masterConn != nil {
+		defer func() { state.offset += len(respArray(args)) }()
+	}
 	cmd := strings.ToUpper(args[0])
 
 	switch {
@@ -213,7 +218,7 @@ func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
 		return nil
 
 	case cmd == "REPLCONF" && len(args) >= 3 && strings.EqualFold(args[1], "GETACK") && state.masterConn != nil:
-		ack := respArray([]string{"REPLCONF", "ACK", "0"})
+		ack := respArray([]string{"REPLCONF", "ACK", strconv.Itoa(state.offset)})
 		_, err := state.masterConn.Write(ack)
 		return err
 
