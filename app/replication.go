@@ -34,5 +34,19 @@ func connectToMaster() (net.Conn, *bufio.Reader, error) {
 		return fail(fmt.Errorf("PING: unexpected reply %q", r))
 	}
 
+	if r, err := send("REPLCONF", "listening-port", config.port); err != nil {
+		return fail(err)
+	} else if r != "+OK" {
+		return fail(fmt.Errorf("REPLCONF listening-port: unexpected reply %q", r))
+	}
+
+	if r, err := send("REPLCONF", "capa", "psync2"); err != nil {
+		return fail(err)
+	} else if r != "+OK" {
+		return fail(fmt.Errorf("REPLCONF capa: unexpected reply %q", r))
+	}
+
+	
+
 	return conn, reader, nil
 }

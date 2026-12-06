@@ -68,6 +68,10 @@ func dispatch(args []string, w io.Writer) error {
 		return handleIncr(args, w)
 	case "INFO":
 		return handleInfo(args, w)
+	case "REPLCONF":
+		return reply(w, []byte("+OK\r\n"))
+	case "PSYNC":
+		return reply(w, []byte("+FULLRESYNC "+replID+" 0\r\n"))
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])
 		return reply(w, respErrorString(msg))
