@@ -30,6 +30,8 @@ type serverConfig struct {
 	port       string
 }
 
+const replID = "1f3859b6a510d0bb9f8532ffb5f3ef95739a1afb"
+
 var config = serverConfig{role: "master", port: "6379"}
 
 func dispatch(args []string, w io.Writer) error {
@@ -191,6 +193,14 @@ func main() {
 		log.Fatal(err)
 	}
 	defer l.Close()
+
+	if config.role == "slave" {
+		go func() {
+			if _, _, err := connectToMaster(); err != nil {
+				log.Printf("replication handshake failed: %v", err)
+			}
+		}()
+	}
 
 	for {
 		conn, err := l.Accept()
