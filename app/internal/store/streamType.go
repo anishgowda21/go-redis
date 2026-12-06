@@ -303,6 +303,14 @@ func (s *Store) XRead(keys, starts []string, hasBlock bool, block time.Duration)
 	s.mu.Lock()
 	ids := make([]StreamID, len(keys))
 	for i, st := range starts {
+		if st == "$" {
+			if e, ok := s.data[keys[i]]; ok {
+				if stream, ok := e.value.(*Stream); ok {
+					ids[i] = stream.lastID
+				}
+			}
+			continue
+		}
 		id, err := parseXReadID(st)
 		if err != nil {
 			s.mu.Unlock()
