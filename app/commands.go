@@ -304,3 +304,15 @@ func handleInfo(_ []string, w io.Writer) error {
 
 	return reply(w, respBulkString(sb.String()))
 }
+
+func handleWait(args []string, w io.Writer) error {
+	if len(args) != 3 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'wait' command"))
+	}
+
+	replicasMu.Lock()
+	n := len(replicas)
+	replicasMu.Unlock()
+
+	return reply(w, respInt(n))
+}

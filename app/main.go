@@ -119,6 +119,8 @@ func dispatch(args []string, w io.Writer) error {
 		return handleInfo(args, w)
 	case "REPLCONF":
 		return reply(w, []byte("+OK\r\n"))
+	case "WAIT":
+		return handleWait(args, w)
 
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])
