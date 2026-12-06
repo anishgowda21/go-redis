@@ -3,6 +3,7 @@ package store
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -30,7 +31,32 @@ type XAddID struct {
 	autoAll bool // "*"
 }
 
-func ParseXAddID(s string) (XAddID, error) {
+func parseRangeID(s string, isEnd bool) (StreamID, error) {
+	msStr, seqStr, found := strings.Cut(s, "-")
+
+	ms, err := strconv.ParseInt(msStr, 10, 64)
+
+	if err != nil {
+		return StreamID{}, errors.New("ERR Invalid stream ID specified as stream command argument")
+	}
+
+	if !found {
+		if isEnd {
+			return StreamID{ms, math.MaxInt64}, nil
+		}
+		return StreamID{ms, 0}, nil
+	}
+
+	seq, err := strconv.ParseInt(seqStr, 10, 64)
+
+	if err != nil {
+		return StreamID{}, errors.New("ERR Invalid stream ID specified as stream command argument")
+	}
+
+	return StreamID{ms, seq}, nil
+}
+
+func parseXAddID(s string) (XAddID, error) {
 	if s == "*" {
 		return XAddID{autoAll: true}, nil
 	}
@@ -60,7 +86,7 @@ func ParseXAddID(s string) (XAddID, error) {
 	return XAddID{id: StreamID{ms, seq}}, nil
 }
 
-func (a StreamID) Compare(b StreamID) int {
+func (a StreamID) compare(b StreamID) int {
 	if a.ms != b.ms {
 		if a.ms < b.ms {
 			return -1
@@ -78,15 +104,32 @@ func (a StreamID) Compare(b StreamID) int {
 	return 0
 }
 
-func (a StreamID) String() string {
+func (a StreamID) string() string {
 	return fmt.Sprintf("%d-%d", a.ms, a.seq)
+}
+
+func respEncodeStreamEntries(entries []StreamEntry) []byte {
+	var sb strings.Builder
+
+	fmt.Fprintf(&sb, "*%d\r\n", len(entries))
+
+	for _, en := range entries {
+		sb.WriteString("*2\r\n")
+		id := en.id.string()
+		fmt.Fprintf(&sb, "$%d\r\n%s\r\n", len(id), id)
+		fmt.Fprintf(&sb, "*%d\r\n", len(en.fields))
+		for _, f := range en.fields {
+			fmt.Fprintf(&sb, "$%d\r\n%s\r\n", len(f), f)
+		}
+	}
+	return []byte(sb.String())
 }
 
 func (s *Store) XAdd(key, reqID string, fields []string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	req, err := ParseXAddID(reqID)
+	req, err := parseXAddID(reqID)
 
 	if err != nil {
 		return "", err
@@ -127,7 +170,7 @@ func (s *Store) XAdd(key, reqID string, fields []string) (string, error) {
 		return "", errors.New("ERR The ID specified in XADD must be greater than 0-0")
 	}
 
-	if id.Compare(stream.lastID) <= 0 {
+	if id.compare(stream.lastID) <= 0 {
 		return "", errors.New("ERR The ID specified in XADD is equal or smaller than the target stream top item")
 	}
 
@@ -139,5 +182,43 @@ func (s *Store) XAdd(key, reqID string, fields []string) (string, error) {
 
 	s.data[key] = e
 
-	return id.String(), nil
+	return id.string(), nil
+}
+
+func (s *Store) XRange(key, start, end string) ([]byte, error) {
+	startStream, err := parseRangeID(start, false)
+
+	if err != nil {
+		return nil, err
+	}
+
+	endStream, err := parseRangeID(end, true)
+
+	if err != nil {
+		return nil, err
+	}
+
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	e, ok := s.data[key]
+	out := []StreamEntry{}
+
+	if !ok {
+		return respEncodeStreamEntries(out), nil
+	}
+
+	stream, isStream := e.value.(*Stream)
+
+	if !isStream {
+		return nil, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+	}
+
+	for _, en := range stream.entries {
+		if en.id.compare(startStream) >= 0 && en.id.compare(endStream) <= 0 {
+			out = append(out, en)
+		}
+	}
+
+	return respEncodeStreamEntries(out), nil
 }

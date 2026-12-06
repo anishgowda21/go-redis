@@ -202,3 +202,21 @@ func handleXadd(args []string, w io.Writer) error {
 	return reply(w, respBulkString(sId))
 
 }
+
+func handleXrange(args []string, w io.Writer) error {
+	if len(args) < 4 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'xrange' command"))
+	}
+
+	key := args[1]
+	start := args[2]
+	end := args[3]
+
+	out, err := rStore.XRange(key, start, end)
+	if err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+
+	return reply(w, out)
+
+}
