@@ -32,6 +32,13 @@ type XAddID struct {
 }
 
 func parseRangeID(s string, isEnd bool) (StreamID, error) {
+	switch s {
+	case "-":
+		return StreamID{0, 0}, nil
+	case "+":
+		return StreamID{math.MaxInt64, math.MaxInt64}, nil
+	}
+
 	msStr, seqStr, found := strings.Cut(s, "-")
 
 	ms, err := strconv.ParseInt(msStr, 10, 64)
@@ -186,6 +193,7 @@ func (s *Store) XAdd(key, reqID string, fields []string) (string, error) {
 }
 
 func (s *Store) XRange(key, start, end string) ([]byte, error) {
+
 	startStream, err := parseRangeID(start, false)
 
 	if err != nil {
