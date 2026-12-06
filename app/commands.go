@@ -296,7 +296,11 @@ func handleIncr(args []string, w io.Writer) error {
 func handleInfo(_ []string, w io.Writer) error {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "# Replication\r\n")
-	fmt.Fprintf(&sb, "role:%s", config.role)
+	fmt.Fprintf(&sb, "role:%s\r\n", config.role)
+	if config.role == "master" {
+		fmt.Fprintf(&sb, "master_replid:8371b4fb1155b71f4a04d3e1bc3e18c4a990aeeb\r\n")
+		fmt.Fprintf(&sb, "master_repl_offset:0\r\n")
+	}
 
 	return reply(w, respBulkString(sb.String()))
 }
