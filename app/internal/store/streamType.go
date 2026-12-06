@@ -132,6 +132,17 @@ func respEncodeStreamEntries(entries []StreamEntry) []byte {
 	return []byte(sb.String())
 }
 
+func respEncodeXRead(key string, results []StreamEntry) []byte {
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "*%d\r\n", 1)
+
+	sb.WriteString("*2\r\n")
+	fmt.Fprintf(&sb, "$%d\r\n%s\r\n", len(key), key)
+	sb.Write(respEncodeStreamEntries(results))
+
+	return []byte(sb.String())
+}
+
 func (s *Store) XAdd(key, reqID string, fields []string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -264,5 +275,5 @@ func (s *Store) XRead(key, start string) ([]byte, error) {
 		}
 	}
 
-	return respEncodeStreamEntries(out), nil
+	return respEncodeXRead(key, out), nil
 }

@@ -2,7 +2,6 @@ package main
 
 import (
 	"io"
-	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -226,8 +225,6 @@ func handleXread(args []string, w io.Writer) error {
 	if len(args) < 4 {
 		return reply(w, respErrorString("ERR wrong number of arguments for 'xread' command"))
 	}
-
-	log.Println(args)
 
 	key := args[2]
 	start := args[3]
