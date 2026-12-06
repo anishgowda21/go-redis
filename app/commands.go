@@ -291,3 +291,8 @@ func handleIncr(args []string, w io.Writer) error {
 
 	return reply(w, respInt(n))
 }
+
+func handleInfo(_ []string, w io.Writer) error {
+	body := "# Replication\r\nrole:master"
+	return reply(w, respBulkString(body))
+}

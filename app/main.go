@@ -55,6 +55,8 @@ func dispatch(args []string, w io.Writer) error {
 		return handleXread(args, w)
 	case "INCR":
 		return handleIncr(args, w)
+	case "INFO":
+		return handleInfo(args, w)
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])
 		return reply(w, respErrorString(msg))
