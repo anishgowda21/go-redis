@@ -25,7 +25,7 @@ func respErrorString(msg string) []byte {
 	return []byte(s)
 }
 
-func respInt(num int) []byte {
+func respInt[T ~int | ~int64](num T) []byte {
 	return fmt.Appendf([]byte(":"), "%d\r\n", num)
 }
 

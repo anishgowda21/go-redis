@@ -277,3 +277,17 @@ func handleXread(args []string, w io.Writer) error {
 	return reply(w, store.RespEncodeXRead(out))
 
 }
+
+func handleIncr(args []string, w io.Writer) error {
+	if len(args) < 2 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'incr' command"))
+	}
+
+	key := args[1]
+	n, err := rStore.Incr(key)
+	if err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+
+	return reply(w, respInt(n))
+}

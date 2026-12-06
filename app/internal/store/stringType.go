@@ -2,6 +2,8 @@ package store
 
 import (
 	"errors"
+	"math"
+	"strconv"
 	"time"
 )
 
@@ -38,4 +40,40 @@ func (s *Store) Set(key, value string, ttl time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.data[key] = e
+}
+
+func (s *Store) Incr(key string) (int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	e, ok := s.data[key]
+	if !ok {
+		s.data[key] = entry{value: "1"}
+		return 1, nil
+	}
+
+	if !e.expiresAt.IsZero() && time.Now().After(e.expiresAt) {
+		s.data[key] = entry{value: "1"}
+		return 1, nil
+	}
+
+	str, isString := e.value.(string)
+	if !isString {
+		return 0, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+	}
+
+	n, err := strconv.ParseInt(str, 10, 64)
+
+	if err != nil {
+		return 0, errors.New("ERR value is not an integer or out of range")
+	}
+
+	if n == math.MaxInt64 {
+		return 0, errors.New("ERR increment or decrement would overflow")
+	}
+
+	n++
+	e.value = strconv.FormatInt(n, 10)
+	s.data[key] = e
+	return n, nil
 }
