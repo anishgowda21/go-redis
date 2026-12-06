@@ -15,16 +15,12 @@ import (
 
 var rStore = store.NewStore()
 
-func handleResp(reader *bufio.Reader, w io.Writer) error {
-	args, err := parseRespArray(reader)
-	if err != nil {
-		return err
-	}
+type connState struct {
+	inMulti bool
+	queue   [][]string
+}
 
-	if len(args) == 0 {
-		return nil
-	}
-
+func dispatch(args []string, w io.Writer) error {
 	switch strings.ToUpper(args[0]) {
 	case "ECHO":
 		return handleEcho(args, w)
@@ -62,11 +58,36 @@ func handleResp(reader *bufio.Reader, w io.Writer) error {
 	}
 }
 
+func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
+	args, err := parseRespArray(reader)
+	if err != nil {
+		return err
+	}
+
+	if len(args) == 0 {
+		return nil
+	}
+	cmd := strings.ToUpper(args[0])
+
+	switch {
+	case cmd == "MULTI":
+		state.inMulti = true
+		return reply(w, respSimpleString("OK"))
+
+	case state.inMulti:
+		state.queue = append(state.queue, args)
+		return reply(w, respSimpleString("QUEUED"))
+	default:
+		return dispatch(args, w)
+	}
+}
+
 func handleConnection(conn net.Conn) {
 	defer conn.Close()
 	reader := bufio.NewReader(conn)
+	state := &connState{}
 	for {
-		err := handleResp(reader, conn)
+		err := handleResp(reader, conn, state)
 		if err != nil {
 			if !errors.Is(err, io.EOF) {
 				fmt.Fprintf(os.Stderr, "connection error: %v\n", err)
