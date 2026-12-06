@@ -99,6 +99,9 @@ func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
 		}
 		return reply(w, out.Bytes())
 
+	case cmd == "UNWATCH":
+		state.watched = nil
+		return reply(w, respSimpleString("OK"))
 	case cmd == "DISCARD":
 		if !state.inMulti {
 			return reply(w, respErrorString("ERR DISCARD without MULTI"))
