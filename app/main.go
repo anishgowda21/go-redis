@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"log"
@@ -157,7 +158,12 @@ func handleConnection(conn net.Conn) {
 }
 
 func main() {
-	l, err := net.Listen("tcp", "0.0.0.0:6379")
+	port := flag.Int("port", 6379, "cutom port")
+	flag.Parse()
+
+	listenUrl := fmt.Sprintf("0.0.0.0:%d", *port)
+	fmt.Fprintf(os.Stderr, "Listing on %s\n", listenUrl)
+	l, err := net.Listen("tcp", listenUrl)
 	if err != nil {
 		log.Fatal(err)
 	}
