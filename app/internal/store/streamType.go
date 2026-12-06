@@ -31,6 +31,11 @@ type XAddID struct {
 	autoAll bool // "*"
 }
 
+type streamResult struct {
+	key     string
+	entries []StreamEntry
+}
+
 func parseRangeID(s string, isEnd bool) (StreamID, error) {
 	switch s {
 	case "-":
@@ -132,14 +137,14 @@ func respEncodeStreamEntries(entries []StreamEntry) []byte {
 	return []byte(sb.String())
 }
 
-func respEncodeXRead(key string, results []StreamEntry) []byte {
+func respEncodeXRead(res []streamResult) []byte {
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "*%d\r\n", 1)
-
-	sb.WriteString("*2\r\n")
-	fmt.Fprintf(&sb, "$%d\r\n%s\r\n", len(key), key)
-	sb.Write(respEncodeStreamEntries(results))
-
+	fmt.Fprintf(&sb, "*%d\r\n", len(res))
+	for _, r := range res {
+		sb.WriteString("*2\r\n")
+		fmt.Fprintf(&sb, "$%d\r\n%s\r\n", len(r.key), r.key)
+		sb.Write(respEncodeStreamEntries(r.entries))
+	}
 	return []byte(sb.String())
 }
 
@@ -242,38 +247,45 @@ func (s *Store) XRange(key, start, end string) ([]byte, error) {
 	return respEncodeStreamEntries(out), nil
 }
 
-func (s *Store) XRead(key, start string) ([]byte, error) {
-	if start == "-" || start == "+" {
-		return nil, errors.New("ERR Invalid stream ID specified as stream command argument")
-	}
-
-	startStream, err := parseRangeID(start, false)
-
-	if err != nil {
-		return nil, err
-	}
-
+func (s *Store) XRead(keys, starts []string) ([]byte, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	var out []streamResult
 
-	e, ok := s.data[key]
-	out := []StreamEntry{}
+	for i, key := range keys {
+		start := starts[i]
 
-	if !ok {
-		return respEncodeStreamEntries(out), nil
-	}
+		if start == "-" || start == "+" {
+			return nil, errors.New("ERR Invalid stream ID specified as stream command argument")
+		}
 
-	stream, isStream := e.value.(*Stream)
+		startStream, err := parseRangeID(start, false)
 
-	if !isStream {
-		return nil, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
-	}
+		if err != nil {
+			return nil, err
+		}
 
-	for _, en := range stream.entries {
-		if en.id.compare(startStream) > 0 {
-			out = append(out, en)
+		e, ok := s.data[key]
+		if !ok {
+			continue
+		}
+
+		stream, isStream := e.value.(*Stream)
+
+		if !isStream {
+			return nil, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+		}
+
+		var entries []StreamEntry
+		for _, en := range stream.entries {
+			if en.id.compare(startStream) > 0 {
+				entries = append(entries, en)
+			}
+		}
+
+		if len(entries) > 0 {
+			out = append(out, streamResult{key, entries})
 		}
 	}
-
-	return respEncodeXRead(key, out), nil
+	return respEncodeXRead(out), nil
 }

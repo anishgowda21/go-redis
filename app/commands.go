@@ -226,10 +226,15 @@ func handleXread(args []string, w io.Writer) error {
 		return reply(w, respErrorString("ERR wrong number of arguments for 'xread' command"))
 	}
 
-	key := args[2]
-	start := args[3]
+	keysEnd := (len(args) - 2) / 2
+	keys := args[2 : keysEnd+2]
+	starts := args[keysEnd+2:]
 
-	out, err := rStore.XRead(key, start)
+	if len(keys) != len(starts) {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'xread' command"))
+	}
+
+	out, err := rStore.XRead(keys, starts)
 	if err != nil {
 		return reply(w, respErrorString(err.Error()))
 	}
