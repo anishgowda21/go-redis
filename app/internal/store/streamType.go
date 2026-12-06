@@ -36,6 +36,13 @@ type streamResult struct {
 	entries []StreamEntry
 }
 
+func parseXReadID(s string) (StreamID, error) {
+	if s == "-" || s == "+" {
+		return StreamID{}, errors.New("ERR Invalid stream ID specified as stream command argument")
+	}
+	return parseRangeID(s, false)
+}
+
 func parseRangeID(s string, isEnd bool) (StreamID, error) {
 	switch s {
 	case "-":
@@ -120,7 +127,7 @@ func (a StreamID) string() string {
 	return fmt.Sprintf("%d-%d", a.ms, a.seq)
 }
 
-func respEncodeStreamEntries(entries []StreamEntry) []byte {
+func RespEncodeStreamEntries(entries []StreamEntry) []byte {
 	var sb strings.Builder
 
 	fmt.Fprintf(&sb, "*%d\r\n", len(entries))
@@ -137,15 +144,27 @@ func respEncodeStreamEntries(entries []StreamEntry) []byte {
 	return []byte(sb.String())
 }
 
-func respEncodeXRead(res []streamResult) []byte {
+func RespEncodeXRead(res []streamResult) []byte {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "*%d\r\n", len(res))
 	for _, r := range res {
 		sb.WriteString("*2\r\n")
 		fmt.Fprintf(&sb, "$%d\r\n%s\r\n", len(r.key), r.key)
-		sb.Write(respEncodeStreamEntries(r.entries))
+		sb.Write(RespEncodeStreamEntries(r.entries))
 	}
 	return []byte(sb.String())
+}
+
+func (s *Store) wakeAll(key string) {
+
+	for _, ch := range s.waiters[key] {
+		//Select needed to handle buffer full
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
+	}
+	delete(s.waiters, key)
 }
 
 func (s *Store) XAdd(key, reqID string, fields []string) (string, error) {
@@ -204,11 +223,11 @@ func (s *Store) XAdd(key, reqID string, fields []string) (string, error) {
 	stream.lastID = id
 
 	s.data[key] = e
-
+	s.wakeAll(key)
 	return id.string(), nil
 }
 
-func (s *Store) XRange(key, start, end string) ([]byte, error) {
+func (s *Store) XRange(key, start, end string) ([]StreamEntry, error) {
 
 	startStream, err := parseRangeID(start, false)
 
@@ -229,7 +248,7 @@ func (s *Store) XRange(key, start, end string) ([]byte, error) {
 	out := []StreamEntry{}
 
 	if !ok {
-		return respEncodeStreamEntries(out), nil
+		return out, nil
 	}
 
 	stream, isStream := e.value.(*Stream)
@@ -244,26 +263,15 @@ func (s *Store) XRange(key, start, end string) ([]byte, error) {
 		}
 	}
 
-	return respEncodeStreamEntries(out), nil
+	return out, nil
 }
 
-func (s *Store) XRead(keys, starts []string) ([]byte, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+func (s *Store) xreadLocked(keys []string, starts []StreamID) ([]streamResult, error) {
 	var out []streamResult
 
 	for i, key := range keys {
-		start := starts[i]
 
-		if start == "-" || start == "+" {
-			return nil, errors.New("ERR Invalid stream ID specified as stream command argument")
-		}
-
-		startStream, err := parseRangeID(start, false)
-
-		if err != nil {
-			return nil, err
-		}
+		startStream := starts[i]
 
 		e, ok := s.data[key]
 		if !ok {
@@ -287,5 +295,60 @@ func (s *Store) XRead(keys, starts []string) ([]byte, error) {
 			out = append(out, streamResult{key, entries})
 		}
 	}
-	return respEncodeXRead(out), nil
+	return out, nil
+}
+
+func (s *Store) XRead(keys, starts []string, hasBlock bool, block time.Duration) ([]streamResult, error) {
+
+	s.mu.Lock()
+	ids := make([]StreamID, len(keys))
+	for i, st := range starts {
+		id, err := parseXReadID(st)
+		if err != nil {
+			s.mu.Unlock()
+			return nil, err
+		}
+
+		ids[i] = id
+	}
+
+	var timer <-chan time.Time
+	if hasBlock && block > 0 {
+		t := time.NewTimer(block)
+		defer t.Stop()
+		timer = t.C
+	}
+
+	for {
+		res, err := s.xreadLocked(keys, ids)
+		if err != nil || len(res) > 0 || !hasBlock {
+			s.mu.Unlock()
+			return res, err
+		}
+
+		ch := make(chan struct{}, 1)
+		for _, k := range keys {
+			s.waiters[k] = append(s.waiters[k], ch)
+		}
+		s.mu.Unlock()
+
+		timedOut := false
+		select {
+		case <-ch:
+		case <-timer:
+			timedOut = true
+		}
+
+		for _, k := range keys {
+			s.removeWaiter(k, ch)
+		}
+
+		s.mu.Lock()
+		if timedOut {
+			res, err := s.xreadLocked(keys, ids)
+			s.mu.Unlock()
+			return res, err
+		}
+	}
+
 }

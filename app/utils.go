@@ -44,5 +44,3 @@ func reply(w io.Writer, b []byte) error {
 	_, err := w.Write(b)
 	return err
 }
-
-

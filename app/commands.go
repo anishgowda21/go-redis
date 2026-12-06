@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/codecrafters-io/redis-starter-go/app/internal/store"
 )
 
 func handleEcho(args []string, w io.Writer) error {
@@ -217,28 +219,61 @@ func handleXrange(args []string, w io.Writer) error {
 		return reply(w, respErrorString(err.Error()))
 	}
 
-	return reply(w, out)
+	return reply(w, store.RespEncodeStreamEntries(out))
 
 }
 
 func handleXread(args []string, w io.Writer) error {
-	if len(args) < 4 {
-		return reply(w, respErrorString("ERR wrong number of arguments for 'xread' command"))
+	var block time.Duration
+	hasBlock := false
+	i := 1
+
+	for ; i < len(args); i++ {
+		opt := strings.ToUpper(args[i])
+		if opt == "STREAMS" {
+			break
+		}
+
+		switch opt {
+		case "BLOCK":
+			if i+1 >= len(args) {
+				return reply(w, respErrorString("ERR syntax error"))
+			}
+
+			ms, err := strconv.Atoi(args[i+1])
+			if err != nil || ms < 0 {
+				return reply(w, respErrorString("ERR timeout is not an integer or out of range"))
+			}
+
+			block = time.Duration(ms) * time.Millisecond
+			hasBlock = true
+			i++
+		default:
+			return reply(w, respErrorString("ERR syntax error"))
+		}
 	}
 
-	keysEnd := (len(args) - 2) / 2
-	keys := args[2 : keysEnd+2]
-	starts := args[keysEnd+2:]
+	if i >= len(args) {
+		return reply(w, respErrorString("ERR syntax error"))
+	}
+	rest := args[i+1:]
 
-	if len(keys) != len(starts) {
-		return reply(w, respErrorString("ERR wrong number of arguments for 'xread' command"))
+	if len(rest) == 0 || len(rest)%2 != 0 {
+		return reply(w, respErrorString("ERR Unbalanced 'xread' list of streams: for each stream key an ID  must be specified."))
 	}
 
-	out, err := rStore.XRead(keys, starts)
+	half := len(rest) / 2
+	keys, starts := rest[:half], rest[half:]
+
+	out, err := rStore.XRead(keys, starts, hasBlock, block)
 	if err != nil {
 		return reply(w, respErrorString(err.Error()))
 	}
 
-	return reply(w, out)
+	if len(out) == 0 {
+		return reply(w, respNullArray)
+	}
+
+	return reply(w, store.RespEncodeXRead(out))
 
 }
