@@ -46,7 +46,11 @@ func connectToMaster() (net.Conn, *bufio.Reader, error) {
 		return fail(fmt.Errorf("REPLCONF capa: unexpected reply %q", r))
 	}
 
-	
+	if r, err := send("PSYNC", "?", "-1"); err != nil {
+		return fail(err)
+	} else if !strings.HasPrefix(r, "+FULLRESYNC") {
+		return fail(fmt.Errorf("PSYNC: unexpected reply %q", r))
+	}
 
 	return conn, reader, nil
 }
