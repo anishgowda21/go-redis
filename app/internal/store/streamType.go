@@ -224,6 +224,7 @@ func (s *Store) XAdd(key, reqID string, fields []string) (string, error) {
 
 	s.data[key] = e
 	s.wakeAll(key)
+	s.touch(key)
 	return id.string(), nil
 }
 

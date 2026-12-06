@@ -23,6 +23,7 @@ func (s *Store) Append(key string, values []string) (int, error) {
 	e.value = list
 	s.data[key] = e
 	s.wakeOne(key)
+	s.touch(key)
 	return len(list), nil
 }
 
@@ -50,6 +51,7 @@ func (s *Store) Prepend(key string, values []string) (int, error) {
 	e.value = newList
 	s.data[key] = e
 	s.wakeOne(key)
+	s.touch(key)
 	return len(newList), nil
 
 }
@@ -127,12 +129,10 @@ func (s *Store) ListPop(key string, count int) ([]string, bool, error) {
 		return nil, false, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
 	}
 
-	if len(list) == 0 {
-		delete(s.data, key)
-		return nil, false, nil
-	}
-
 	count = min(count, len(list))
+	if count == 0 {
+		return []string{}, true, nil
+	}
 	v := make([]string, count)
 	copy(v, list[:count])
 
@@ -148,6 +148,7 @@ func (s *Store) ListPop(key string, count int) ([]string, bool, error) {
 		e.value = list
 		s.data[key] = e
 	}
+	s.touch(key)
 	return v, true, nil
 }
 
@@ -163,11 +164,6 @@ func (s *Store) popLocked(key string) (string, bool) {
 		return "", false
 	}
 
-	if len(list) == 0 {
-		delete(s.data, key)
-		return "", false
-	}
-
 	v := list[0]
 	list[0] = ""
 	list = list[1:]
@@ -178,5 +174,6 @@ func (s *Store) popLocked(key string) (string, bool) {
 		e.value = list
 		s.data[key] = e
 	}
+	s.touch(key)
 	return v, true
 }

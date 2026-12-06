@@ -20,6 +20,7 @@ func (s *Store) Get(key string) (string, bool, error) {
 		if cur, ok := s.data[key]; ok && cur.expiresAt.Equal(e.expiresAt) {
 			delete(s.data, key)
 		}
+		s.touch(key)
 		s.mu.Unlock()
 		return "", false, nil
 	}
@@ -39,6 +40,7 @@ func (s *Store) Set(key, value string, ttl time.Duration) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.touch(key)
 	s.data[key] = e
 }
 
@@ -75,5 +77,6 @@ func (s *Store) Incr(key string) (int64, error) {
 	n++
 	e.value = strconv.FormatInt(n, 10)
 	s.data[key] = e
+	s.touch(key)
 	return n, nil
 }

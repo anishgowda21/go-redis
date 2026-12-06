@@ -19,6 +19,7 @@ var rStore = store.NewStore()
 type connState struct {
 	inMulti bool
 	queue   [][]string
+	watched map[string]uint64
 }
 
 func dispatch(args []string, w io.Writer) error {
@@ -81,8 +82,15 @@ func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
 		}
 
 		queued := state.queue
-		state.inMulti, state.queue = false, nil
+		watched := state.watched
+		state.watched = nil
 
+		if rStore.VersionChanged(watched) {
+			state.inMulti, state.queue = false, nil
+			return reply(w, []byte("*-1\r\n"))
+		}
+
+		state.inMulti, state.queue = false, nil
 		var out bytes.Buffer
 
 		fmt.Fprintf(&out, "*%d\r\n", len(queued))
@@ -97,6 +105,27 @@ func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
 		}
 
 		state.inMulti, state.queue = false, nil
+		return reply(w, respSimpleString("OK"))
+
+	case cmd == "WATCH":
+		if state.inMulti {
+			return reply(w, respErrorString("ERR WATCH inside MULTI is not allowed"))
+		}
+
+		if len(args) < 2 {
+			return reply(w, respErrorString("ERR wrong number of arguments for 'watch' command"))
+		}
+
+		if state.watched == nil {
+			state.watched = map[string]uint64{}
+		}
+
+		for _, key := range args[1:] {
+			if _, already := state.watched[key]; !already {
+				state.watched[key] = rStore.Version(key)
+			}
+		}
+
 		return reply(w, respSimpleString("OK"))
 
 	case state.inMulti:
