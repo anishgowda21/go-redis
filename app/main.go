@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -31,6 +32,7 @@ type serverConfig struct {
 }
 
 const replID = "1f3859b6a510d0bb9f8532ffb5f3ef95739a1afb"
+const emptyRDBHex = "524544495330303131fa0972656469732d76657205372e322e30fa0a72656469732d62697473c040fa056374696d65c26d08bc65fa08757365642d6d656dc2b0c41000fa08616f662d62617365c000fff06e3bfec0ff5aa2"
 
 var config = serverConfig{role: "master", port: "6379"}
 
@@ -71,7 +73,15 @@ func dispatch(args []string, w io.Writer) error {
 	case "REPLCONF":
 		return reply(w, []byte("+OK\r\n"))
 	case "PSYNC":
-		return reply(w, []byte("+FULLRESYNC "+replID+" 0\r\n"))
+		rdb, _ := hex.DecodeString(emptyRDBHex)
+
+		if err := reply(w, []byte("+FULLRESYNC "+replID+" 0\r\n")); err != nil {
+			return err
+		}
+
+		header := fmt.Sprintf("$%d\r\n", len(rdb))
+		return reply(w, append([]byte(header), rdb...))
+
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])
 		return reply(w, respErrorString(msg))
