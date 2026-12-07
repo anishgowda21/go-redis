@@ -11,6 +11,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -136,6 +137,8 @@ func dispatch(args []string, w io.Writer) error {
 		return handleWait(args, w)
 	case "CONFIG":
 		return handleConfig(args, w)
+	case "KEYS":
+		return handleKeys(args, w)
 
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])
@@ -304,6 +307,12 @@ func main() {
 	}
 	config.dir = *dir
 	config.dbfilename = *dbfilename
+
+	if config.dir != "" && config.dbfilename != "" {
+		if err := loadRDB(filepath.Join(config.dir, config.dbfilename)); err != nil {
+			log.Printf("failed to load RDB: %v", err)
+		}
+	}
 
 	listenUrl := fmt.Sprintf("0.0.0.0:%s", config.port)
 	fmt.Fprintf(os.Stderr, "Listing on %s\n", listenUrl)

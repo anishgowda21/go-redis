@@ -383,3 +383,13 @@ func handleConfig(args []string, w io.Writer) error {
 
 	return reply(w, respArray([]string{args[2], res}))
 }
+
+func handleKeys(args []string, w io.Writer) error {
+	if len(args) < 2 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'keys' command"))
+	}
+
+	k := rStore.Keys(args[1])
+
+	return reply(w, respArray(k))
+}

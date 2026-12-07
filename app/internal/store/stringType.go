@@ -3,6 +3,7 @@ package store
 import (
 	"errors"
 	"math"
+	"path"
 	"strconv"
 	"time"
 )
@@ -79,4 +80,29 @@ func (s *Store) Incr(key string) (int64, error) {
 	s.data[key] = e
 	s.touch(key)
 	return n, nil
+}
+
+func (s *Store) LoadString(key, value string, expiresAt time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.data[key] = entry{value: value, expiresAt: expiresAt}
+}
+
+func (s *Store) Keys(pattern string) []string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	now := time.Now()
+
+	out := []string{}
+
+	for k, e := range s.data {
+		if !e.expiresAt.IsZero() && now.After(e.expiresAt) {
+			continue
+		}
+		if ok, _ := path.Match(pattern, k); ok {
+			out = append(out, k)
+		}
+	}
+
+	return out
 }
