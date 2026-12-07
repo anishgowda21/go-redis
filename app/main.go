@@ -15,7 +15,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/codecrafters-io/redis-starter-go/app/internal/store"
 )
@@ -37,10 +36,10 @@ type serverConfig struct {
 	masterPort     string
 	port           string
 	dir            string
-	appendonly     bool
+	appendonly     string
 	appenddirname  string
 	appendfilename string
-	appendfsync    time.Duration
+	appendfsync    string
 	dbfilename     string
 }
 
@@ -297,6 +296,10 @@ func main() {
 	port := flag.Int("port", 6379, "port to listen on")
 	replicaof := flag.String("replicaof", "", `"<host> <port>" of the master`)
 	dir := flag.String("dir", "", "directory where the RDB file is stored")
+	aofAppenOnly := flag.String("appendonly", "no", "controls whether AOF persistence is enabled or disabled")
+	aofAppenddirname := flag.String("appenddirname", "appendonlydir", "the subdirectory under dir where AOF and manifest files are stored")
+	aofAppendfilename := flag.String("appendfilename", "appendonly.aof", "the name of the append-only file that records write operations")
+	aofAppendfsync := flag.String("appendfsync", "everysec", "how often buffered writes are flushed to the AOF file on disk")
 	dbfilename := flag.String("dbfilename", "", "name of the RDB file")
 	flag.Parse()
 
@@ -312,6 +315,10 @@ func main() {
 	}
 	config.dir = *dir
 	config.dbfilename = *dbfilename
+	config.appenddirname = *aofAppenddirname
+	config.appendfilename = *aofAppendfilename
+	config.appendfsync = *aofAppendfsync
+	config.appendonly = *aofAppenOnly
 
 	if config.dir == "" {
 		d, err := os.Getwd()
