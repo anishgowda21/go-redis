@@ -60,6 +60,11 @@ var (
 	ackSignal    = make(chan struct{}, 1)
 )
 
+var (
+	aofMu   sync.Mutex
+	aofFile *os.File
+)
+
 func propagate(args []string) {
 	data := respArray(args)
 	replicasMu.Lock()
@@ -73,66 +78,88 @@ func propagate(args []string) {
 	}
 }
 
+func appendAOF(args []string) error {
+	if aofFile == nil {
+		return nil
+	}
+
+	data := respArray(args)
+	aofMu.Lock()
+	defer aofMu.Unlock()
+
+	if _, err := aofFile.Write(data); err != nil {
+		return err
+	}
+
+	if config.appendFsync == "always" {
+		return aofFile.Sync()
+	}
+	return nil
+}
+
+var writeCmds = map[string]bool{
+	"SET": true, "LPUSH": true, "RPUSH": true, "LPOP": true,
+	"BLPOP": true, "XADD": true, "INCR": true,
+}
+
 func dispatch(args []string, w io.Writer) error {
-	switch strings.ToUpper(args[0]) {
+	cmd := strings.ToUpper(args[0])
+
+	if !writeCmds[cmd] {
+		return run(cmd, args, w)
+	}
+
+	var buf bytes.Buffer
+	err := run(cmd, args, &buf)
+
+	if err == nil && !bytes.HasPrefix(buf.Bytes(), []byte("-")) {
+		if err := appendAOF(args); err != nil {
+			return err
+		}
+		if config.role == "master" {
+			propagate(args)
+		}
+	}
+
+	_, werr := w.Write(buf.Bytes())
+	if err != nil {
+		return err
+	}
+	return werr
+}
+
+func run(cmd string, args []string, w io.Writer) error {
+	switch cmd {
 	case "ECHO":
 		return handleEcho(args, w)
 	case "PING":
 		return reply(w, respSimpleString("PONG"))
 	case "SET":
-		err := handleSet(args, w)
-		if config.role == "master" {
-			propagate(args)
-		}
-		return err
+		return handleSet(args, w)
 	case "GET":
 		return handleGet(args, w)
 	case "LPUSH":
-		err := handleLpush(args, w)
-		if config.role == "master" {
-			propagate(args)
-		}
-		return err
+		return handleLpush(args, w)
 	case "RPUSH":
-		err := handleRpush(args, w)
-		if config.role == "master" {
-			propagate(args)
-		}
-		return err
+		return handleRpush(args, w)
 	case "LRANGE":
 		return handleLrange(args, w)
 	case "LLEN":
 		return handleLlen(args, w)
 	case "LPOP":
-		err := handleLpop(args, w)
-		if config.role == "master" {
-			propagate(args)
-		}
-		return err
+		return handleLpop(args, w)
 	case "BLPOP":
-		err := handleBlpop(args, w)
-		if config.role == "master" {
-			propagate(args)
-		}
-		return err
+		return handleBlpop(args, w)
 	case "TYPE":
 		return handleType(args, w)
 	case "XADD":
-		err := handleXadd(args, w)
-		if config.role == "master" {
-			propagate(args)
-		}
-		return err
+		return handleXadd(args, w)
 	case "XRANGE":
 		return handleXrange(args, w)
 	case "XREAD":
 		return handleXread(args, w)
 	case "INCR":
-		err := handleIncr(args, w)
-		if config.role == "master" {
-			propagate(args)
-		}
-		return err
+		return handleIncr(args, w)
 	case "INFO":
 		return handleInfo(args, w)
 	case "REPLCONF":
@@ -339,18 +366,30 @@ func main() {
 		if err := os.MkdirAll(aofDir, 0o755); err != nil {
 			log.Fatalf("failed to create aofDir: %v", err)
 		}
-		aofFile := filepath.Join(aofDir, config.appendFileName+".1.incr.aof")
-		file, err := os.Create(aofFile)
-		if err != nil {
-			log.Fatalf("failed to create aofFile: %v", err)
-		}
-		defer file.Close()
-
 		manifestFile := filepath.Join(aofDir, config.appendFileName+".manifest")
-		manifestCont := fmt.Sprintf("file %s.1.incr.aof seq 1 type i", config.appendFileName)
-		if err := os.WriteFile(manifestFile, []byte(manifestCont), 0644); err != nil {
-			log.Fatalf("failed to create aofmanifest: %v", err)
+		name := config.appendFileName + ".1.incr.aof"
+
+		if data, err := os.ReadFile(manifestFile); err == nil {
+			for _, line := range strings.Split(string(data), "\n") {
+				f := strings.Fields(line)
+				if len(f) >= 6 && f[4] == "type" && f[5] == "i" {
+					name = f[1]
+				}
+			}
+		} else {
+			content := fmt.Sprintf("file %s seq 1 type i", name)
+			if err := os.WriteFile(manifestFile, []byte(content), 0o644); err != nil {
+				log.Fatalf("failed to create manifest: %v", err)
+			}
 		}
+
+		var err error
+		aofFile, err = os.OpenFile(filepath.Join(aofDir, name),
+			os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o644)
+		if err != nil {
+			log.Fatalf("failed to open aofFile: %v", err)
+		}
+
 	}
 
 	listenUrl := fmt.Sprintf("0.0.0.0:%s", config.port)
