@@ -346,6 +346,11 @@ func main() {
 		}
 		defer file.Close()
 
+		manifestFile := filepath.Join(aofDir, config.appendFileName+".manifest")
+		manifestCont := fmt.Sprintf("file %s.1.incr.aof seq 1 type i", config.appendFileName)
+		if err := os.WriteFile(manifestFile, []byte(manifestCont), 0644); err != nil {
+			log.Fatalf("failed to create aofmanifest: %v", err)
+		}
 	}
 
 	listenUrl := fmt.Sprintf("0.0.0.0:%s", config.port)
