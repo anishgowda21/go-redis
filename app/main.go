@@ -97,6 +97,38 @@ func appendAOF(args []string) error {
 	return nil
 }
 
+func replayAOF(path string) error {
+	f, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	defer f.Close()
+
+	r := bufio.NewReader(f)
+
+	for {
+		args, err := parseRespArray(r)
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			return nil
+		}
+
+		if err != nil {
+			return err
+		}
+
+		if len(args) == 0 {
+			continue
+		}
+
+		run(strings.ToUpper(args[0]), args, io.Discard)
+	}
+}
+
 var writeCmds = map[string]bool{
 	"SET": true, "LPUSH": true, "RPUSH": true, "LPOP": true,
 	"BLPOP": true, "XADD": true, "INCR": true,
@@ -390,6 +422,10 @@ func main() {
 			log.Fatalf("failed to open aofFile: %v", err)
 		}
 
+		aofPath := filepath.Join(aofDir, name)
+		if err := replayAOF(aofPath); err != nil {
+			log.Fatalf("failed to replay aof: %v", err)
+		}
 	}
 
 	listenUrl := fmt.Sprintf("0.0.0.0:%s", config.port)
