@@ -296,41 +296,7 @@ func handleConnection(conn net.Conn) {
 }
 
 func main() {
-	port := flag.Int("port", 6379, "port to listen on")
-	replicaof := flag.String("replicaof", "", `"<host> <port>" of the master`)
-	dir := flag.String("dir", "", "directory where the RDB file is stored")
-	aofAppenOnly := flag.String("appendonly", "no", "controls whether AOF persistence is enabled or disabled")
-	aofAppenddirname := flag.String("appenddirname", "appendonlydir", "the subdirectory under dir where AOF and manifest files are stored")
-	aofAppendfilename := flag.String("appendfilename", "appendonly.aof", "the name of the append-only file that records write operations")
-	aofAppendfsync := flag.String("appendfsync", "everysec", "how often buffered writes are flushed to the AOF file on disk")
-	dbfilename := flag.String("dbfilename", "", "name of the RDB file")
-	flag.Parse()
-
-	config.port = fmt.Sprintf("%d", *port)
-	if *replicaof != "" {
-		host, p, ok := strings.Cut(*replicaof, " ")
-		if !ok {
-			log.Fatal("invalid --replicaof, expected \"<host> <port>\"")
-		}
-
-		config.role = "slave"
-		config.masterHost, config.masterPort = host, p
-	}
-	config.dir = *dir
-	config.dbfilename = *dbfilename
-	config.appendDirName = *aofAppenddirname
-	config.appendFileName = *aofAppendfilename
-	config.appendFsync = *aofAppendfsync
-	config.appendOnly = *aofAppenOnly
-
-	if config.dir == "" {
-		d, err := os.Getwd()
-		if err != nil {
-			log.Printf("failed to get cwd: %v", err)
-		}
-		config.dir = d
-	}
-
+	parseFlags()
 	if config.dir != "" && config.dbfilename != "" {
 		if err := loadRDB(filepath.Join(config.dir, config.dbfilename)); err != nil {
 			log.Printf("failed to load RDB: %v", err)
@@ -374,5 +340,42 @@ func main() {
 			continue
 		}
 		go handleConnection(conn)
+	}
+}
+
+func parseFlags() {
+	port := flag.Int("port", 6379, "port to listen on")
+	replicaof := flag.String("replicaof", "", `"<host> <port>" of the master`)
+	dir := flag.String("dir", "", "directory where the RDB file is stored")
+	aofAppenOnly := flag.String("appendonly", "no", "controls whether AOF persistence is enabled or disabled")
+	aofAppenddirname := flag.String("appenddirname", "appendonlydir", "the subdirectory under dir where AOF and manifest files are stored")
+	aofAppendfilename := flag.String("appendfilename", "appendonly.aof", "the name of the append-only file that records write operations")
+	aofAppendfsync := flag.String("appendfsync", "everysec", "how often buffered writes are flushed to the AOF file on disk")
+	dbfilename := flag.String("dbfilename", "", "name of the RDB file")
+	flag.Parse()
+
+	config.port = fmt.Sprintf("%d", *port)
+	if *replicaof != "" {
+		host, p, ok := strings.Cut(*replicaof, " ")
+		if !ok {
+			log.Fatal("invalid --replicaof, expected \"<host> <port>\"")
+		}
+
+		config.role = "slave"
+		config.masterHost, config.masterPort = host, p
+	}
+	config.dir = *dir
+	config.dbfilename = *dbfilename
+	config.appendDirName = *aofAppenddirname
+	config.appendFileName = *aofAppendfilename
+	config.appendFsync = *aofAppendfsync
+	config.appendOnly = *aofAppenOnly
+
+	if config.dir == "" {
+		d, err := os.Getwd()
+		if err != nil {
+			log.Printf("failed to get cwd: %v", err)
+		}
+		config.dir = d
 	}
 }
