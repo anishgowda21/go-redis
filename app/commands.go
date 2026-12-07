@@ -366,22 +366,42 @@ func handleWait(args []string, w io.Writer) error {
 	}
 }
 
+func handleConfigGet(k string) string {
+	var res string
+	switch k {
+	case "dir":
+		res = config.dir
+	case "dbfilename":
+		res = config.dbfilename
+	case "appendonly":
+		res = "no"
+	case "appenddirname":
+		res = "appendonlydir"
+	case "appendfilename":
+		res = "appendonly.aof"
+	case "appendfsync":
+		res = "everysec"
+	default:
+		res = ""
+	}
+
+	return res
+}
+
 func handleConfig(args []string, w io.Writer) error {
 	if len(args) < 3 {
 		return reply(w, respErrorString("ERR wrong number of arguments for 'config' command"))
 	}
 
-	var res string
-	switch args[2] {
-	case "dir":
-		res = config.dir
-	case "dbfilename":
-		res = config.dbfilename
+	switch args[1] {
+	case "GET":
+		k := args[2]
+		res := handleConfigGet(k)
+		return reply(w, respArray([]string{k, res}))
 	default:
-		return reply(w, respErrorString("ERR unknown get"))
+		return reply(w, respErrorString("ERR unknown config command"))
 	}
 
-	return reply(w, respArray([]string{args[2], res}))
 }
 
 func handleKeys(args []string, w io.Writer) error {

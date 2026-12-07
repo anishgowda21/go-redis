@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/codecrafters-io/redis-starter-go/app/internal/store"
 )
@@ -31,12 +32,16 @@ type connState struct {
 }
 
 type serverConfig struct {
-	role       string
-	masterHost string
-	masterPort string
-	port       string
-	dir        string
-	dbfilename string
+	role           string
+	masterHost     string
+	masterPort     string
+	port           string
+	dir            string
+	appendonly     bool
+	appenddirname  string
+	appendfilename string
+	appendfsync    time.Duration
+	dbfilename     string
 }
 
 const replID = "1f3859b6a510d0bb9f8532ffb5f3ef95739a1afb"
@@ -307,6 +312,14 @@ func main() {
 	}
 	config.dir = *dir
 	config.dbfilename = *dbfilename
+
+	if config.dir == "" {
+		d, err := os.Getwd()
+		if err != nil {
+			log.Printf("failed to get cwd: %v", err)
+		}
+		config.dir = d
+	}
 
 	if config.dir != "" && config.dbfilename != "" {
 		if err := loadRDB(filepath.Join(config.dir, config.dbfilename)); err != nil {
