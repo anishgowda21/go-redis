@@ -1,0 +1,22 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+
+# Go
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+*.rdb
+
+# Go workspace files
+go.work
+go.work.sum
