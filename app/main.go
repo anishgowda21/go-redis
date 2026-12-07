@@ -36,10 +36,10 @@ type serverConfig struct {
 	masterPort     string
 	port           string
 	dir            string
-	appendonly     string
-	appenddirname  string
-	appendfilename string
-	appendfsync    string
+	appendOnly     string
+	appendDirName  string
+	appendFileName string
+	appendFsync    string
 	dbfilename     string
 }
 
@@ -315,10 +315,10 @@ func main() {
 	}
 	config.dir = *dir
 	config.dbfilename = *dbfilename
-	config.appenddirname = *aofAppenddirname
-	config.appendfilename = *aofAppendfilename
-	config.appendfsync = *aofAppendfsync
-	config.appendonly = *aofAppenOnly
+	config.appendDirName = *aofAppenddirname
+	config.appendFileName = *aofAppendfilename
+	config.appendFsync = *aofAppendfsync
+	config.appendOnly = *aofAppenOnly
 
 	if config.dir == "" {
 		d, err := os.Getwd()
@@ -331,6 +331,13 @@ func main() {
 	if config.dir != "" && config.dbfilename != "" {
 		if err := loadRDB(filepath.Join(config.dir, config.dbfilename)); err != nil {
 			log.Printf("failed to load RDB: %v", err)
+		}
+	}
+
+	if config.appendOnly == "yes" {
+		aofDir := filepath.Join(config.dir, config.appendDirName)
+		if err := os.MkdirAll(aofDir, 0o755); err != nil {
+			log.Fatalf("failed to create aofDir: %v", err)
 		}
 	}
 

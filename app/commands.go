@@ -374,13 +374,13 @@ func handleConfigGet(k string) string {
 	case "dbfilename":
 		res = config.dbfilename
 	case "appendonly":
-		res = config.appendonly
+		res = config.appendOnly
 	case "appenddirname":
-		res = config.appenddirname
+		res = config.appendDirName
 	case "appendfilename":
-		res = config.appendfilename
+		res = config.appendFileName
 	case "appendfsync":
-		res = config.appendfsync
+		res = config.appendFsync
 	default:
 		res = ""
 	}
