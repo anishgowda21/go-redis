@@ -34,6 +34,8 @@ type serverConfig struct {
 	masterHost string
 	masterPort string
 	port       string
+	dir        string
+	dbfilename string
 }
 
 const replID = "1f3859b6a510d0bb9f8532ffb5f3ef95739a1afb"
@@ -132,6 +134,8 @@ func dispatch(args []string, w io.Writer) error {
 		return reply(w, []byte("+OK\r\n"))
 	case "WAIT":
 		return handleWait(args, w)
+	case "CONFIG":
+		return handleConfig(args, w)
 
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])
@@ -284,6 +288,8 @@ func handleConnection(conn net.Conn) {
 func main() {
 	port := flag.Int("port", 6379, "port to listen on")
 	replicaof := flag.String("replicaof", "", `"<host> <port>" of the master`)
+	dir := flag.String("dir", "", "directory where the RDB file is stored")
+	dbfilename := flag.String("dbfilename", "", "name of the RDB file")
 	flag.Parse()
 
 	config.port = fmt.Sprintf("%d", *port)
@@ -296,6 +302,8 @@ func main() {
 		config.role = "slave"
 		config.masterHost, config.masterPort = host, p
 	}
+	config.dir = *dir
+	config.dbfilename = *dbfilename
 
 	listenUrl := fmt.Sprintf("0.0.0.0:%s", config.port)
 	fmt.Fprintf(os.Stderr, "Listing on %s\n", listenUrl)

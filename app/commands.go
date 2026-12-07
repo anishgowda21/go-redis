@@ -365,3 +365,21 @@ func handleWait(args []string, w io.Writer) error {
 		}
 	}
 }
+
+func handleConfig(args []string, w io.Writer) error {
+	if len(args) < 3 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'config' command"))
+	}
+
+	var res string
+	switch args[2] {
+	case "dir":
+		res = config.dir
+	case "dbfilename":
+		res = config.dbfilename
+	default:
+		return reply(w, respErrorString("ERR unknown get"))
+	}
+
+	return reply(w, respArray([]string{args[2], res}))
+}
