@@ -339,6 +339,13 @@ func main() {
 		if err := os.MkdirAll(aofDir, 0o755); err != nil {
 			log.Fatalf("failed to create aofDir: %v", err)
 		}
+		aofFile := filepath.Join(aofDir, config.appendFileName+".1.incr.aof")
+		file, err := os.Create(aofFile)
+		if err != nil {
+			log.Fatalf("failed to create aofFile: %v", err)
+		}
+		defer file.Close()
+
 	}
 
 	listenUrl := fmt.Sprintf("0.0.0.0:%s", config.port)
