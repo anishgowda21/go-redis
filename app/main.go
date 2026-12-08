@@ -79,6 +79,22 @@ func propagate(args []string) {
 	}
 }
 
+func removeFromChannel(ch string, conn net.Conn) {
+	subsMu.Lock()
+	defer subsMu.Unlock()
+	list := subscribers[ch]
+	for i, c := range list {
+		if c == conn {
+			subscribers[ch] = append(list[:i], list[i+1:]...)
+			break
+		}
+	}
+
+	if len(subscribers[ch]) == 0 {
+		delete(subscribers, ch)
+	}
+}
+
 var writeCmds = map[string]bool{
 	"SET": true, "LPUSH": true, "RPUSH": true, "LPOP": true,
 	"BLPOP": true, "XADD": true, "INCR": true,
@@ -281,6 +297,27 @@ func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
 				subsMu.Unlock()
 			}
 			reply(w, respSubscribeReply("subscribe", ch, len(state.subs)))
+		}
+		return nil
+	case cmd == "UNSUBSCRIBE":
+		channels := args[1:]
+		if len(channels) == 0 {
+			for ch := range state.subs {
+				channels = append(channels, ch)
+			}
+		}
+
+		if len(channels) == 0 {
+			return reply(w, []byte("*3\r\n$11\r\nunsubscribe\r\n$-1\r\n:0\r\n"))
+		}
+
+		for _, ch := range channels {
+			if _, ok := state.subs[ch]; ok {
+				delete(state.subs, ch)
+				removeFromChannel(ch, state.conn)
+			}
+
+			reply(w, respSubscribeReply("unsubscribe", ch, len(state.subs)))
 		}
 		return nil
 

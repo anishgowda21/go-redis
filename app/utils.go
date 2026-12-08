@@ -41,8 +41,8 @@ func respArray(items []string) []byte {
 }
 
 func respSubscribeReply(kind, ch string, count int) []byte {
-	return []byte(fmt.Sprintf("*3\r\n$%d\r\n%s\r\n$%d\r\n%s\r\n:%d\r\n",
-		len(kind), kind, len(ch), ch, count))
+	return fmt.Appendf(nil, "*3\r\n$%d\r\n%s\r\n$%d\r\n%s\r\n:%d\r\n",
+		len(kind), kind, len(ch), ch, count)
 }
 
 func reply(w io.Writer, b []byte) error {
