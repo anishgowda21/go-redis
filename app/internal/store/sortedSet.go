@@ -1,6 +1,11 @@
 package store
 
-import "errors"
+import (
+	"errors"
+	"maps"
+	"slices"
+	"sort"
+)
 
 type SortedSet struct {
 	scores map[string]float64
@@ -64,4 +69,57 @@ func (s *Store) ZRank(key, member string) (int, error) {
 	}
 
 	return rank, nil
+}
+
+func (s *Store) ZRange(key string, start, end int) ([]string, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	e, exists := s.data[key]
+
+	if !exists {
+		return nil, nil
+	}
+
+	sSet, ok := e.value.(*SortedSet)
+
+	if !ok {
+		return nil, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+	}
+
+	members := slices.Collect(maps.Keys(sSet.scores))
+
+	sort.Slice(members, func(i, j int) bool {
+		a, b := sSet.scores[members[i]], sSet.scores[members[j]]
+
+		if a != b {
+			return a < b
+		}
+
+		return members[i] < members[j]
+	})
+
+	n := len(sSet.scores)
+
+	if start < 0 {
+		start += n
+	}
+
+	if end < 0 {
+		end += n
+	}
+
+	if start < 0 {
+		start = 0
+	}
+
+	if end >= n {
+		end = n - 1
+	}
+
+	if start > end || start >= n {
+		return []string{}, nil
+	}
+
+	return members[start : end+1], nil
 }

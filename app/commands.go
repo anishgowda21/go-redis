@@ -463,3 +463,28 @@ func handleZrank(args []string, w io.Writer) error {
 	}
 	return reply(w, respInt(n))
 }
+
+func handleZrange(args []string, w io.Writer) error {
+	if len(args) != 4 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'zrange' command"))
+	}
+
+	key := args[1]
+	start, err := strconv.Atoi(args[2])
+	if err != nil {
+		return reply(w, respErrorString("ERR value is not an integer or out of range"))
+	}
+
+	end, err := strconv.Atoi(args[3])
+	if err != nil {
+		return reply(w, respErrorString("ERR value is not an integer or out of range"))
+	}
+
+	res, err := rStore.ZRange(key, start, end)
+
+	if err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+
+	return reply(w, respArray(res))
+}
