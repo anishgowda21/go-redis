@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 	"sort"
+	"strconv"
 )
 
 type SortedSet struct {
@@ -141,4 +142,29 @@ func (s *Store) ZCard(key string) (int, error) {
 	}
 
 	return len(sSet.scores), nil
+}
+
+func (s *Store) ZScore(key, member string) (string, bool, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	e, exists := s.data[key]
+
+	if !exists {
+		return "", false, nil
+	}
+
+	sSet, ok := e.value.(*SortedSet)
+
+	if !ok {
+		return "", false, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+	}
+
+	score, ok := sSet.scores[member]
+
+	if !ok {
+		return "", false, nil
+	}
+
+	return strconv.FormatFloat(score, 'f', -1, 64), true, nil
 }

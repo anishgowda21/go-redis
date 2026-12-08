@@ -499,3 +499,20 @@ func handleZcard(args []string, w io.Writer) error {
 	}
 	return reply(w, respInt(n))
 }
+
+func handleZscore(args []string, w io.Writer) error {
+	if len(args) != 3 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'zscore' command"))
+	}
+
+	score, found, err := rStore.ZScore(args[1], args[2])
+	if err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+
+	if !found {
+		return reply(w, respNullBulkString)
+	}
+
+	return reply(w, respBulkString(score))
+}
