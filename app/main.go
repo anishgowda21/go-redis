@@ -28,6 +28,7 @@ type connState struct {
 	conn       net.Conn
 	masterConn net.Conn
 	offset     int
+	subs       map[string]struct{}
 }
 
 type serverConfig struct {
@@ -242,6 +243,22 @@ func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
 		replicasMu.Lock()
 		replicas = append(replicas, &replica{conn: state.conn})
 		replicasMu.Unlock()
+		return nil
+
+	case cmd == "SUBSCRIBE":
+		if len(args) < 2 {
+			return reply(w, respErrorString("ERR wrong number of arguments for 'subscribe' command"))
+		}
+
+		if state.subs == nil {
+			state.subs = map[string]struct{}{}
+		}
+
+		for _, ch := range args[1:] {
+			state.subs[ch] = struct{}{}
+			toSend := fmt.Sprintf("*3\r\n$9\r\nsubscribe\r\n$%d\r\n%s\r\n:%d\r\n", len(ch), ch, len(state.subs))
+			reply(w, []byte(toSend))
+		}
 		return nil
 
 	case cmd == "REPLCONF" && len(args) >= 3 && strings.EqualFold(args[1], "ACK") && state.conn != nil:
