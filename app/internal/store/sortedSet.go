@@ -32,3 +32,36 @@ func (s *Store) ZAdd(key string, score float64, member string) (int, error) {
 	}
 	return 1, nil
 }
+
+func (s *Store) ZRank(key, member string) (int, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	e, exists := s.data[key]
+
+	if !exists {
+		return -1, nil
+	}
+
+	sSet, ok := e.value.(*SortedSet)
+
+	if !ok {
+		return -1, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+	}
+
+	score, had := sSet.scores[member]
+
+	if !had {
+		return -1, nil
+	}
+
+	rank := 0
+
+	for m, sc := range sSet.scores {
+		if sc < score || (sc == score && m < member) {
+			rank++
+		}
+	}
+
+	return rank, nil
+}

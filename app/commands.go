@@ -449,3 +449,17 @@ func handleZadd(args []string, w io.Writer) error {
 	}
 	return reply(w, respInt(n))
 }
+
+func handleZrank(args []string, w io.Writer) error {
+	if len(args) != 3 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'zrank' command"))
+	}
+	n, err := rStore.ZRank(args[1], args[2])
+	if err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+	if n == -1 {
+		return reply(w, respNullBulkString)
+	}
+	return reply(w, respInt(n))
+}
