@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -412,4 +413,24 @@ func handleKeys(args []string, w io.Writer) error {
 	k := rStore.Keys(args[1])
 
 	return reply(w, respArray(k))
+}
+
+func handlePublish(args []string, w io.Writer) error {
+	if len(args) != 3 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'publish' command"))
+	}
+
+	ch, msg := args[1], args[2]
+
+	subsMu.Lock()
+	conns := slices.Clone(subscribers[ch])
+	subsMu.Unlock()
+
+	payload := respArray([]string{"message", ch, msg})
+
+	for _, c := range conns {
+		c.Write(payload)
+	}
+
+	return reply(w, respInt(len(conns)))
 }

@@ -61,6 +61,11 @@ var (
 	ackSignal    = make(chan struct{}, 1)
 )
 
+var (
+	subsMu      sync.Mutex
+	subscribers = map[string][]net.Conn{}
+)
+
 func propagate(args []string) {
 	data := respArray(args)
 	replicasMu.Lock()
@@ -147,6 +152,8 @@ func run(cmd string, args []string, w io.Writer) error {
 		return handleConfig(args, w)
 	case "KEYS":
 		return handleKeys(args, w)
+	case "PUBLISH":
+		return handlePublish(args, w)
 
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])
@@ -267,9 +274,13 @@ func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
 		}
 
 		for _, ch := range args[1:] {
-			state.subs[ch] = struct{}{}
-			toSend := fmt.Sprintf("*3\r\n$9\r\nsubscribe\r\n$%d\r\n%s\r\n:%d\r\n", len(ch), ch, len(state.subs))
-			reply(w, []byte(toSend))
+			if _, already := state.subs[ch]; !already {
+				state.subs[ch] = struct{}{}
+				subsMu.Lock()
+				subscribers[ch] = append(subscribers[ch], state.conn)
+				subsMu.Unlock()
+			}
+			reply(w, respSubscribeReply("subscribe", ch, len(state.subs)))
 		}
 		return nil
 

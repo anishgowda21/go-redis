@@ -40,6 +40,11 @@ func respArray(items []string) []byte {
 	return []byte(sb.String())
 }
 
+func respSubscribeReply(kind, ch string, count int) []byte {
+	return []byte(fmt.Sprintf("*3\r\n$%d\r\n%s\r\n$%d\r\n%s\r\n:%d\r\n",
+		len(kind), kind, len(ch), ch, count))
+}
+
 func reply(w io.Writer, b []byte) error {
 	_, err := w.Write(b)
 	return err
