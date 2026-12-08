@@ -172,7 +172,7 @@ func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
 		switch cmd {
 		case "SUBSCRIBE", "UNSUBSCRIBE", "PSUBSCRIBE", "PUNSUBSCRIBE", "QUIT", "RESET":
 		case "PING":
-			return reply(w, []byte("*2\r\n$4\r\npong\r\n$0\r\n\r\n"))
+			return reply(w, respArray([]string{"PONG", ""}))
 		default:
 			return reply(w, respErrorString(fmt.Sprintf(
 				"ERR Can't execute '%s': only (P|S)SUBSCRIBE / (P|S)UNSUBSCRIBE / PING / QUIT / RESET are allowed in this context",
