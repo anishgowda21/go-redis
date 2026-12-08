@@ -434,3 +434,18 @@ func handlePublish(args []string, w io.Writer) error {
 
 	return reply(w, respInt(len(conns)))
 }
+
+func handleZadd(args []string, w io.Writer) error {
+	if len(args) != 4 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'zadd' command"))
+	}
+	score, err := strconv.ParseFloat(args[2], 64)
+	if err != nil {
+		return reply(w, respErrorString("ERR value is not a valid float"))
+	}
+	n, err := rStore.ZAdd(args[1], score, args[3])
+	if err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+	return reply(w, respInt(n))
+}

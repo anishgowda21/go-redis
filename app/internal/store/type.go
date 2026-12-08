@@ -14,6 +14,8 @@ func (s *Store) Type(key string) string {
 		return "string"
 	case *Stream:
 		return "stream"
+	case *SortedSet:
+		return "zset"
 	default:
 		return "none"
 	}

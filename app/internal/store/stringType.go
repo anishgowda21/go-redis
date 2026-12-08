@@ -52,11 +52,13 @@ func (s *Store) Incr(key string) (int64, error) {
 	e, ok := s.data[key]
 	if !ok {
 		s.data[key] = entry{value: "1"}
+		s.touch(key)
 		return 1, nil
 	}
 
 	if !e.expiresAt.IsZero() && time.Now().After(e.expiresAt) {
 		s.data[key] = entry{value: "1"}
+		s.touch(key)
 		return 1, nil
 	}
 

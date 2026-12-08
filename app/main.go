@@ -97,7 +97,7 @@ func removeFromChannel(ch string, conn net.Conn) {
 
 var writeCmds = map[string]bool{
 	"SET": true, "LPUSH": true, "RPUSH": true, "LPOP": true,
-	"BLPOP": true, "XADD": true, "INCR": true,
+	"BLPOP": true, "XADD": true, "INCR": true, "ZADD": true,
 }
 
 func dispatch(args []string, w io.Writer) error {
@@ -170,6 +170,8 @@ func run(cmd string, args []string, w io.Writer) error {
 		return handleKeys(args, w)
 	case "PUBLISH":
 		return handlePublish(args, w)
+	case "ZADD":
+		return handleZadd(args, w)
 
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])
