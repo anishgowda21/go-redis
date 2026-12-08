@@ -516,3 +516,15 @@ func handleZscore(args []string, w io.Writer) error {
 
 	return reply(w, respBulkString(score))
 }
+
+func handleZrem(args []string, w io.Writer) error {
+	if len(args) != 3 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'zrem' command"))
+	}
+
+	n, err := rStore.ZRem(args[1], args[2])
+	if err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+	return reply(w, respInt(n))
+}

@@ -168,3 +168,36 @@ func (s *Store) ZScore(key, member string) (string, bool, error) {
 
 	return strconv.FormatFloat(score, 'f', -1, 64), true, nil
 }
+
+func (s *Store) ZRem(key, member string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	e, exists := s.data[key]
+
+	if !exists {
+		return 0, nil
+	}
+
+	sSet, ok := e.value.(*SortedSet)
+
+	if !ok {
+		return 0, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+	}
+
+	_, ok = sSet.scores[member]
+
+	if !ok {
+		return 0, nil
+	}
+
+	delete(sSet.scores, member)
+
+	if len(sSet.scores) == 0 {
+		delete(s.data, key)
+	}
+
+	s.touch(key)
+
+	return 1, nil
+}
