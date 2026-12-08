@@ -123,3 +123,22 @@ func (s *Store) ZRange(key string, start, end int) ([]string, error) {
 
 	return members[start : end+1], nil
 }
+
+func (s *Store) ZCard(key string) (int, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	e, exists := s.data[key]
+
+	if !exists {
+		return 0, nil
+	}
+
+	sSet, ok := e.value.(*SortedSet)
+
+	if !ok {
+		return -1, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+	}
+
+	return len(sSet.scores), nil
+}

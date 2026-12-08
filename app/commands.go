@@ -488,3 +488,14 @@ func handleZrange(args []string, w io.Writer) error {
 
 	return reply(w, respArray(res))
 }
+
+func handleZcard(args []string, w io.Writer) error {
+	if len(args) != 2 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'zcard' command"))
+	}
+	n, err := rStore.ZCard(args[1])
+	if err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+	return reply(w, respInt(n))
+}

@@ -176,6 +176,8 @@ func run(cmd string, args []string, w io.Writer) error {
 		return handleZrank(args, w)
 	case "ZRANGE":
 		return handleZrange(args, w)
+	case "ZCARD":
+		return handleZcard(args, w)
 
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])
