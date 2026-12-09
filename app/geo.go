@@ -3,17 +3,17 @@ package main
 import (
 	"fmt"
 	"math"
-	"strconv"
 )
 
 const (
-	MIN_LATITUDE  = -85.05112878
-	MAX_LATITUDE  = 85.05112878
-	MIN_LONGITUDE = -180.0
-	MAX_LONGITUDE = 180.0
+	minLatitude  = -85.05112878
+	maxLatitude  = 85.05112878
+	minLongitude = -180.0
+	maxLongitude = 180.0
 
-	LATITUDE_RANGE  = MAX_LATITUDE - MIN_LATITUDE
-	LONGITUDE_RANGE = MAX_LONGITUDE - MIN_LONGITUDE
+	latitudeRange  = maxLatitude - minLatitude
+	longitudeRange = maxLongitude - minLongitude
+	earthRadius    = 6372797.560856
 )
 
 type Coordinates struct {
@@ -22,7 +22,7 @@ type Coordinates struct {
 }
 
 func validateGeo(lon, lat float64) error {
-	if lon < MIN_LONGITUDE || lon > MAX_LONGITUDE || lat < MIN_LATITUDE || lat > MAX_LATITUDE {
+	if lon < minLongitude || lon > maxLongitude || lat < minLatitude || lat > maxLatitude {
 		return fmt.Errorf("ERR invalid longitude,latitude pair %f,%f", lon, lat)
 	}
 	return nil
@@ -56,10 +56,10 @@ func compactInt64ToInt32(v uint64) uint32 {
 }
 
 func convertGridNumbersToCoordinates(gridLatitudeNumber, gridLongitudeNumber uint32) Coordinates {
-	gridLatitudeMin := MIN_LATITUDE + LATITUDE_RANGE*(float64(gridLatitudeNumber)/math.Pow(2, 26))
-	gridLatitudeMax := MIN_LATITUDE + LATITUDE_RANGE*(float64(gridLatitudeNumber+1)/math.Pow(2, 26))
-	gridLongitudeMin := MIN_LONGITUDE + LONGITUDE_RANGE*(float64(gridLongitudeNumber)/math.Pow(2, 26))
-	gridLongitudeMax := MIN_LONGITUDE + LONGITUDE_RANGE*(float64(gridLongitudeNumber+1)/math.Pow(2, 26))
+	gridLatitudeMin := minLatitude + latitudeRange*(float64(gridLatitudeNumber)/math.Pow(2, 26))
+	gridLatitudeMax := minLatitude + latitudeRange*(float64(gridLatitudeNumber+1)/math.Pow(2, 26))
+	gridLongitudeMin := minLongitude + longitudeRange*(float64(gridLongitudeNumber)/math.Pow(2, 26))
+	gridLongitudeMax := minLongitude + longitudeRange*(float64(gridLongitudeNumber+1)/math.Pow(2, 26))
 
 	latitude := (gridLatitudeMin + gridLatitudeMax) / 2
 	longitude := (gridLongitudeMin + gridLongitudeMax) / 2
@@ -67,16 +67,16 @@ func convertGridNumbersToCoordinates(gridLatitudeNumber, gridLongitudeNumber uin
 	return Coordinates{Latitude: latitude, Longitude: longitude}
 }
 
-func encodeGeo(long, lat float64) uint64 {
-	normalizedLat := math.Pow(2, 26) * (lat - MIN_LATITUDE) / LATITUDE_RANGE
-	normalizedLong := math.Pow(2, 26) * (long - MIN_LONGITUDE) / LONGITUDE_RANGE
+func geoEncode(long, lat float64) uint64 {
+	normalizedLat := math.Pow(2, 26) * (lat - minLatitude) / latitudeRange
+	normalizedLong := math.Pow(2, 26) * (long - minLongitude) / longitudeRange
 
 	latInt := uint32(normalizedLat)
 	lonInt := uint32(normalizedLong)
 	return interleave(latInt, lonInt)
 }
 
-func decodeGeo(geoCode uint64) Coordinates {
+func geoDecode(geoCode uint64) Coordinates {
 	y := geoCode >> 1
 	x := geoCode
 
@@ -86,9 +86,27 @@ func decodeGeo(geoCode uint64) Coordinates {
 	return convertGridNumbersToCoordinates(gridLatitudeNumber, gridLongitudeNumber)
 }
 
-func fmtCoord(c Coordinates) []string {
-	return []string{
-		strconv.FormatFloat(c.Longitude, 'f', -1, 64),
-		strconv.FormatFloat(c.Latitude, 'f', -1, 64),
+func geoDist(c1, c2 Coordinates) float64 {
+
+	long1r := toRad(c1.Longitude)
+	long2r := toRad(c2.Longitude)
+
+	v := math.Sin((long2r - long1r) / 2)
+
+	if v == 0.0 {
+		return earthRadius * math.Abs(toRad(c2.Latitude)-toRad(c1.Latitude))
 	}
+
+	lat1r := toRad(c1.Latitude)
+	lat2r := toRad(c2.Latitude)
+
+	u := math.Sin((lat2r - lat1r) / 2)
+
+	a := u*u + math.Cos(lat1r)*math.Cos(lat2r)*v*v
+
+	return 2.0 * earthRadius * math.Asin(math.Sqrt(a))
+}
+
+func toRad(deg float64) float64 {
+	return deg * (math.Pi / 180)
 }

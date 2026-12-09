@@ -3,11 +3,16 @@ package main
 import (
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 )
 
 var respNullBulkString = []byte("$-1\r\n")
 var respNullArray = []byte("*-1\r\n")
+
+func fmtFloat(value float64) string {
+	return strconv.FormatFloat(value, 'f', -1, 64)
+}
 
 func respBulkString(msg string) []byte {
 	l := len(msg)

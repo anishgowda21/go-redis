@@ -197,6 +197,8 @@ func run(cmd string, args []string, w io.Writer) error {
 		return handleGeoAdd(args, w)
 	case "GEOPOS":
 		return handleGeoPos(args, w)
+	case "GEODIST":
+		return handleGeoDist(args, w)
 
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])

@@ -668,7 +668,7 @@ func handleGeoAdd(args []string, w io.Writer) error {
 		return reply(w, respErrorString(err.Error()))
 	}
 
-	hash := encodeGeo(long, lat)
+	hash := geoEncode(long, lat)
 
 	n, err := rStore.ZAdd(args[1], float64(hash), args[4])
 
@@ -698,10 +698,35 @@ func handleGeoPos(args []string, w io.Writer) error {
 			continue
 		}
 
-		coords := decodeGeo(uint64(score))
+		coords := geoDecode(uint64(score))
 
-		out.Write(respArray(fmtCoord(coords)))
+		out.Write(respArray([]string{fmtFloat(coords.Longitude), fmtFloat(coords.Latitude)}))
 	}
 
 	return reply(w, out.Bytes())
+}
+
+func handleGeoDist(args []string, w io.Writer) error {
+	if len(args) < 4 || len(args) > 5 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'geodist' command"))
+	}
+
+	s1, found1, err := rStore.ZScoreRaw(args[1], args[2])
+	if err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+	s2, found2, err := rStore.ZScoreRaw(args[1], args[3])
+	if err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+	if !found1 || !found2 {
+		return reply(w, respNullBulkString)
+	}
+
+	c1 := geoDecode(uint64(s1))
+	c2 := geoDecode(uint64(s2))
+
+	dist := geoDist(c1, c2)
+
+	return reply(w, respBulkString(fmtFloat(dist)))
 }
