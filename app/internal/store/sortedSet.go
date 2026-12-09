@@ -144,29 +144,25 @@ func (s *Store) ZCard(key string) (int, error) {
 	return len(sSet.scores), nil
 }
 
-func (s *Store) ZScore(key, member string) (string, bool, error) {
+func (s *Store) ZScoreRaw(key, member string) (float64, bool, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	e, exists := s.data[key]
-
 	if !exists {
-		return "", false, nil
+		return 0, false, nil
 	}
-
 	sSet, ok := e.value.(*SortedSet)
-
 	if !ok {
-		return "", false, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+		return 0, false, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
 	}
+	score, found := sSet.scores[member]
+	return score, found, nil
+}
 
-	score, ok := sSet.scores[member]
-
-	if !ok {
-		return "", false, nil
-	}
-
-	return strconv.FormatFloat(score, 'f', -1, 64), true, nil
+func (s *Store) ZScore(key, member string) (string, bool, error) {
+	score, found, err := s.ZScoreRaw(key, member)
+	return strconv.FormatFloat(score, 'f', -1, 64), found, err
 }
 
 func (s *Store) ZRem(key, member string) (int, error) {

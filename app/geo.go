@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"strconv"
 )
 
 const (
@@ -83,4 +84,11 @@ func decodeGeo(geoCode uint64) Coordinates {
 	gridLongitudeNumber := compactInt64ToInt32(y)
 
 	return convertGridNumbersToCoordinates(gridLatitudeNumber, gridLongitudeNumber)
+}
+
+func fmtCoord(c Coordinates) []string {
+	return []string{
+		strconv.FormatFloat(c.Longitude, 'f', -1, 64),
+		strconv.FormatFloat(c.Latitude, 'f', -1, 64),
+	}
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"slices"
@@ -676,4 +677,31 @@ func handleGeoAdd(args []string, w io.Writer) error {
 	}
 
 	return reply(w, respInt(n))
+}
+
+func handleGeoPos(args []string, w io.Writer) error {
+	if len(args) < 3 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'geopos' command"))
+	}
+
+	var out bytes.Buffer
+	fmt.Fprintf(&out, "*%d\r\n", len(args)-2)
+
+	for _, m := range args[2:] {
+		score, found, err := rStore.ZScoreRaw(args[1], m)
+		if err != nil {
+			return reply(w, respErrorString(err.Error()))
+		}
+
+		if !found {
+			out.WriteString("*-1\r\n")
+			continue
+		}
+
+		coords := decodeGeo(uint64(score))
+
+		out.Write(respArray(fmtCoord(coords)))
+	}
+
+	return reply(w, out.Bytes())
 }
