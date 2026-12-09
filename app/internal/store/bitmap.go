@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"math/bits"
 	"time"
 )
 
@@ -105,4 +106,66 @@ func (s *Store) Strlen(key string) (int, error) {
 	}
 
 	return len(str), nil
+}
+
+func (s *Store) Bitcount(key string, start, end int, unit string) (int, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	e, exists := s.data[key]
+
+	if !exists {
+		return 0, nil
+	}
+
+	if !e.expiresAt.IsZero() && time.Now().After(e.expiresAt) {
+		return 0, nil
+	}
+
+	str, isString := e.value.(string)
+
+	if !isString {
+		return 0, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+	}
+
+	data := []byte(str)
+	total := len(data)
+
+	if unit == "BIT" {
+		total = len(data) * 8
+	}
+
+	if start < 0 {
+		start += total
+	}
+	if end < 0 {
+		end += total
+	}
+	if start < 0 {
+		start = 0
+	}
+	if end >= total {
+		end = total - 1
+	}
+	if start > end || start >= total {
+		return 0, nil
+	}
+
+	count := 0
+
+	if unit == "BYTE" {
+		for _, b := range data[start : end+1] {
+			count += bits.OnesCount8(b)
+		}
+		return count, nil
+	}
+
+	for i := start; i <= end; i++ {
+		mask := byte(1) << (7 - i%8)
+		if data[i/8]&mask != 0 {
+			count++
+		}
+	}
+
+	return count, nil
 }

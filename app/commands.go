@@ -584,3 +584,40 @@ func handleStrlen(args []string, w io.Writer) error {
 
 	return reply(w, respInt(n))
 }
+
+func handleBitcount(args []string, w io.Writer) error {
+	if len(args) < 2 || len(args) > 5 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'bitcount' command"))
+	}
+
+	if len(args) == 3 {
+		return reply(w, respErrorString("ERR syntax error"))
+	}
+
+	start, end, unit := 0, -1, "BYTE"
+	var err error
+
+	if len(args) >= 4 {
+		if start, err = strconv.Atoi(args[2]); err != nil {
+			return reply(w, respErrorString("ERR value is not an integer or out of range"))
+		}
+		if end, err = strconv.Atoi(args[3]); err != nil {
+			return reply(w, respErrorString("ERR value is not an integer or out of range"))
+		}
+	}
+
+	if len(args) == 5 {
+		unit = strings.ToUpper(args[4])
+		if unit != "BIT" && unit != "BYTE" {
+			return reply(w, respErrorString("ERR syntax error"))
+		}
+	}
+
+	n, err := rStore.Bitcount(args[1], start, end, unit)
+
+	if err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+
+	return reply(w, respInt(n))
+}
