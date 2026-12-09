@@ -621,3 +621,29 @@ func handleBitcount(args []string, w io.Writer) error {
 
 	return reply(w, respInt(n))
 }
+
+func handleBitop(args []string, w io.Writer) error {
+	if len(args) < 4 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'strlen' command"))
+	}
+
+	op := strings.ToUpper(args[1])
+	switch op {
+	case "AND", "OR", "XOR":
+	case "NOT":
+		if len(args) != 4 {
+			return reply(w, respErrorString("ERR BITOP NOT must be called with a single source key."))
+		}
+	default:
+		return reply(w, respErrorString("ERR syntax error"))
+	}
+
+	keys := args[3:]
+	n, err := rStore.Bitop(op, args[2], keys)
+
+	if err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+
+	return reply(w, respInt(n))
+}

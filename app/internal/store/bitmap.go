@@ -169,3 +169,68 @@ func (s *Store) Bitcount(key string, start, end int, unit string) (int, error) {
 
 	return count, nil
 }
+
+func (s *Store) Bitop(op, dest string, keys []string) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	srcs := make([][]byte, 0, len(keys))
+
+	maxLen := 0
+	for _, k := range keys {
+		var data []byte
+		if e, ok := s.data[k]; ok && (e.expiresAt.IsZero() || !time.Now().After(e.expiresAt)) {
+			str, isString := e.value.(string)
+			if !isString {
+				return 0, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+			}
+			data = []byte(str)
+		}
+
+		srcs = append(srcs, data)
+		if len(data) > maxLen {
+			maxLen = len(data)
+		}
+	}
+
+	out := make([]byte, maxLen)
+	for i := 0; i < maxLen; i++ {
+		var acc byte
+		for j, src := range srcs {
+			var b byte
+
+			if i < len(src) {
+				b = src[i]
+			}
+
+			if j == 0 {
+				acc = b
+				continue
+			}
+
+			switch op {
+			case "AND":
+				acc &= b
+			case "OR":
+				acc |= b
+			case "XOR":
+				acc ^= b
+			}
+		}
+
+		if op == "NOT" {
+			acc = ^acc
+		}
+		out[i] = acc
+	}
+
+	if len(out) == 0 {
+		delete(s.data, dest)
+		s.touch(dest)
+		return 0, nil
+	}
+
+	s.data[dest] = entry{value: string(out)}
+	s.touch(dest)
+	return len(out), nil
+}

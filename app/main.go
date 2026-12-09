@@ -191,6 +191,8 @@ func run(cmd string, args []string, w io.Writer) error {
 		return handleStrlen(args, w)
 	case "BITCOUNT":
 		return handleBitcount(args, w)
+	case "BITOP":
+		return handleBitop(args, w)
 
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])
