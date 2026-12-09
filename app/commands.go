@@ -667,5 +667,11 @@ func handleGeoAdd(args []string, w io.Writer) error {
 		return reply(w, respErrorString(err.Error()))
 	}
 
-	return reply(w, respInt(1))
+	n, err := rStore.ZAdd(args[1], 0, args[4])
+
+	if err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+
+	return reply(w, respInt(n))
 }
