@@ -653,13 +653,13 @@ func handleGeoAdd(args []string, w io.Writer) error {
 		return reply(w, respErrorString("ERR wrong number of arguments for 'geoadd' command"))
 	}
 
-	var lat, long float64
+	var long, lat float64
 	var err error
 
-	if lat, err = strconv.ParseFloat(args[2], 64); err != nil {
+	if long, err = strconv.ParseFloat(args[2], 64); err != nil {
 		return reply(w, respErrorString("ERR value is not an float or out of range"))
 	}
-	if long, err = strconv.ParseFloat(args[3], 64); err != nil {
+	if lat, err = strconv.ParseFloat(args[3], 64); err != nil {
 		return reply(w, respErrorString("ERR value is not an float or out of range"))
 	}
 
