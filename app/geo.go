@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"sort"
 )
 
 const (
@@ -16,9 +17,14 @@ const (
 	earthRadius    = 6372797.560856
 )
 
-type Coordinates struct {
+type coordinates struct {
 	Latitude  float64
 	Longitude float64
+}
+
+type hit struct {
+	member string
+	dist   float64
 }
 
 func validateGeo(lon, lat float64) error {
@@ -55,7 +61,7 @@ func compactInt64ToInt32(v uint64) uint32 {
 	return uint32(result)
 }
 
-func convertGridNumbersToCoordinates(gridLatitudeNumber, gridLongitudeNumber uint32) Coordinates {
+func convertGridNumbersToCoordinates(gridLatitudeNumber, gridLongitudeNumber uint32) coordinates {
 	gridLatitudeMin := minLatitude + latitudeRange*(float64(gridLatitudeNumber)/math.Pow(2, 26))
 	gridLatitudeMax := minLatitude + latitudeRange*(float64(gridLatitudeNumber+1)/math.Pow(2, 26))
 	gridLongitudeMin := minLongitude + longitudeRange*(float64(gridLongitudeNumber)/math.Pow(2, 26))
@@ -64,7 +70,7 @@ func convertGridNumbersToCoordinates(gridLatitudeNumber, gridLongitudeNumber uin
 	latitude := (gridLatitudeMin + gridLatitudeMax) / 2
 	longitude := (gridLongitudeMin + gridLongitudeMax) / 2
 
-	return Coordinates{Latitude: latitude, Longitude: longitude}
+	return coordinates{Latitude: latitude, Longitude: longitude}
 }
 
 func geoEncode(long, lat float64) uint64 {
@@ -76,7 +82,7 @@ func geoEncode(long, lat float64) uint64 {
 	return interleave(latInt, lonInt)
 }
 
-func geoDecode(geoCode uint64) Coordinates {
+func geoDecode(geoCode uint64) coordinates {
 	y := geoCode >> 1
 	x := geoCode
 
@@ -86,7 +92,7 @@ func geoDecode(geoCode uint64) Coordinates {
 	return convertGridNumbersToCoordinates(gridLatitudeNumber, gridLongitudeNumber)
 }
 
-func geoDist(c1, c2 Coordinates) float64 {
+func geoDist(c1, c2 coordinates) float64 {
 
 	long1r := toRad(c1.Longitude)
 	long2r := toRad(c2.Longitude)
@@ -105,6 +111,32 @@ func geoDist(c1, c2 Coordinates) float64 {
 	a := u*u + math.Cos(lat1r)*math.Cos(lat2r)*v*v
 
 	return 2.0 * earthRadius * math.Asin(math.Sqrt(a))
+}
+
+func geoSearchRadius(lat, long, radius float64, scores map[string]float64) []string {
+	var hits []hit
+	for m, sc := range scores {
+		c := geoDecode(uint64(sc))
+		d := geoDist(coordinates{lat, long}, c)
+		if d <= radius {
+			hits = append(hits, hit{m, d})
+		}
+	}
+
+	sort.Slice(hits, func(i, j int) bool {
+		if hits[i].dist != hits[j].dist {
+			return hits[i].dist < hits[j].dist
+		}
+
+		return hits[i].member < hits[j].member
+	})
+
+	names := make([]string, len(hits))
+	for i, h := range hits {
+		names[i] = h.member
+	}
+
+	return names
 }
 
 func toRad(deg float64) float64 {

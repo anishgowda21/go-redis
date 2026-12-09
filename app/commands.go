@@ -730,3 +730,30 @@ func handleGeoDist(args []string, w io.Writer) error {
 
 	return reply(w, respBulkString(fmtFloat(dist)))
 }
+
+func handleGeoSearch(args []string, w io.Writer) error {
+	if len(args) != 8 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'geosearch' command"))
+	}
+
+	lon, err1 := strconv.ParseFloat(args[3], 64)
+	lat, err2 := strconv.ParseFloat(args[4], 64)
+	radius, err3 := strconv.ParseFloat(args[6], 64)
+
+	if err1 != nil || err2 != nil || err3 != nil {
+		return reply(w, respErrorString("ERR value is not a valid float"))
+	}
+
+	if err := validateGeo(lon, lat); err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+
+	snapshot, err := rStore.ZSnapshot(args[1])
+	if err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+
+	res := geoSearchRadius(lat, lon, radius, snapshot)
+
+	return reply(w, respArray(res))
+}

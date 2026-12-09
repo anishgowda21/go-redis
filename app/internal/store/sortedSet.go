@@ -197,3 +197,21 @@ func (s *Store) ZRem(key, member string) (int, error) {
 
 	return 1, nil
 }
+
+func (s *Store) ZSnapshot(key string) (map[string]float64, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	e, exists := s.data[key]
+	if !exists {
+		return map[string]float64{}, nil
+	}
+	sSet, ok := e.value.(*SortedSet)
+	if !ok {
+		return nil, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+	}
+
+	out := make(map[string]float64, len(sSet.scores))
+	maps.Copy(out, sSet.scores)
+	return out, nil
+}
