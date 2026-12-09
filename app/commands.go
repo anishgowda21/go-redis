@@ -528,3 +528,26 @@ func handleZrem(args []string, w io.Writer) error {
 	}
 	return reply(w, respInt(n))
 }
+
+func handleSetbit(args []string, w io.Writer) error {
+	if len(args) != 4 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'setbit' command"))
+	}
+
+	offset, err := strconv.Atoi(args[2])
+	if err != nil {
+		return reply(w, respErrorString("ERR value is not an integer or out of range"))
+	}
+	value, err := strconv.Atoi(args[3])
+	if err != nil || (value != 0 && value != 1) {
+		return reply(w, respErrorString("ERR value is not an integer or out of range"))
+	}
+
+	n, err := rStore.SetBit(args[1], offset, value)
+
+	if err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+
+	return reply(w, respInt(n))
+}

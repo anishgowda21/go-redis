@@ -183,6 +183,8 @@ func run(cmd string, args []string, w io.Writer) error {
 		return handleZscore(args, w)
 	case "ZREM":
 		return handleZrem(args, w)
+	case "SETBIT":
+		return handleSetbit(args, w)
 
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])
