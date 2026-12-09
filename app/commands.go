@@ -551,3 +551,22 @@ func handleSetbit(args []string, w io.Writer) error {
 
 	return reply(w, respInt(n))
 }
+
+func handleGetbit(args []string, w io.Writer) error {
+	if len(args) != 3 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'getbit' command"))
+	}
+
+	offset, err := strconv.Atoi(args[2])
+	if err != nil {
+		return reply(w, respErrorString("ERR value is not an integer or out of range"))
+	}
+
+	n, err := rStore.GetBit(args[1], offset)
+
+	if err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+
+	return reply(w, respInt(n))
+}
