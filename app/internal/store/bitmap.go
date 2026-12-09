@@ -83,3 +83,26 @@ func (s *Store) GetBit(key string, offset int) (int, error) {
 	return 0, nil
 
 }
+
+func (s *Store) Strlen(key string) (int, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	e, exists := s.data[key]
+
+	if !exists {
+		return 0, nil
+	}
+
+	if !e.expiresAt.IsZero() && time.Now().After(e.expiresAt) {
+		return 0, nil
+	}
+
+	str, isString := e.value.(string)
+
+	if !isString {
+		return 0, errors.New("WRONGTYPE Operation against a key holding the wrong kind of value")
+	}
+
+	return len(str), nil
+}

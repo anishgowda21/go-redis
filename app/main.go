@@ -187,6 +187,8 @@ func run(cmd string, args []string, w io.Writer) error {
 		return handleSetbit(args, w)
 	case "GETBIT":
 		return handleGetbit(args, w)
+	case "STRLEN":
+		return handleStrlen(args, w)
 
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])

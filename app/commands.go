@@ -570,3 +570,17 @@ func handleGetbit(args []string, w io.Writer) error {
 
 	return reply(w, respInt(n))
 }
+
+func handleStrlen(args []string, w io.Writer) error {
+	if len(args) != 2 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'strlen' command"))
+	}
+
+	n, err := rStore.Strlen(args[1])
+
+	if err != nil {
+		return reply(w, respErrorString(err.Error()))
+	}
+
+	return reply(w, respInt(n))
+}
