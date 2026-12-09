@@ -98,7 +98,7 @@ func removeFromChannel(ch string, conn net.Conn) {
 var writeCmds = map[string]bool{
 	"SET": true, "LPUSH": true, "RPUSH": true, "LPOP": true,
 	"BLPOP": true, "XADD": true, "INCR": true, "ZADD": true,
-	"ZREM": true, "SETBIT": true,
+	"ZREM": true, "SETBIT": true, "BITOP": true,
 }
 
 func dispatch(args []string, w io.Writer) error {
@@ -184,15 +184,17 @@ func run(cmd string, args []string, w io.Writer) error {
 	case "ZREM":
 		return handleZrem(args, w)
 	case "SETBIT":
-		return handleSetbit(args, w)
+		return handleSetBit(args, w)
 	case "GETBIT":
-		return handleGetbit(args, w)
+		return handleGetBit(args, w)
 	case "STRLEN":
-		return handleStrlen(args, w)
+		return handleStrLen(args, w)
 	case "BITCOUNT":
-		return handleBitcount(args, w)
+		return handleBitCount(args, w)
 	case "BITOP":
-		return handleBitop(args, w)
+		return handleBitOp(args, w)
+	case "GEOADD":
+		return handleGeoAdd(args, w)
 
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])

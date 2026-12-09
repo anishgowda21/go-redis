@@ -529,7 +529,7 @@ func handleZrem(args []string, w io.Writer) error {
 	return reply(w, respInt(n))
 }
 
-func handleSetbit(args []string, w io.Writer) error {
+func handleSetBit(args []string, w io.Writer) error {
 	if len(args) != 4 {
 		return reply(w, respErrorString("ERR wrong number of arguments for 'setbit' command"))
 	}
@@ -552,7 +552,7 @@ func handleSetbit(args []string, w io.Writer) error {
 	return reply(w, respInt(n))
 }
 
-func handleGetbit(args []string, w io.Writer) error {
+func handleGetBit(args []string, w io.Writer) error {
 	if len(args) != 3 {
 		return reply(w, respErrorString("ERR wrong number of arguments for 'getbit' command"))
 	}
@@ -571,12 +571,12 @@ func handleGetbit(args []string, w io.Writer) error {
 	return reply(w, respInt(n))
 }
 
-func handleStrlen(args []string, w io.Writer) error {
+func handleStrLen(args []string, w io.Writer) error {
 	if len(args) != 2 {
 		return reply(w, respErrorString("ERR wrong number of arguments for 'strlen' command"))
 	}
 
-	n, err := rStore.Strlen(args[1])
+	n, err := rStore.StrLen(args[1])
 
 	if err != nil {
 		return reply(w, respErrorString(err.Error()))
@@ -585,7 +585,7 @@ func handleStrlen(args []string, w io.Writer) error {
 	return reply(w, respInt(n))
 }
 
-func handleBitcount(args []string, w io.Writer) error {
+func handleBitCount(args []string, w io.Writer) error {
 	if len(args) < 2 || len(args) > 5 {
 		return reply(w, respErrorString("ERR wrong number of arguments for 'bitcount' command"))
 	}
@@ -613,7 +613,7 @@ func handleBitcount(args []string, w io.Writer) error {
 		}
 	}
 
-	n, err := rStore.Bitcount(args[1], start, end, unit)
+	n, err := rStore.BitCount(args[1], start, end, unit)
 
 	if err != nil {
 		return reply(w, respErrorString(err.Error()))
@@ -622,7 +622,7 @@ func handleBitcount(args []string, w io.Writer) error {
 	return reply(w, respInt(n))
 }
 
-func handleBitop(args []string, w io.Writer) error {
+func handleBitOp(args []string, w io.Writer) error {
 	if len(args) < 4 {
 		return reply(w, respErrorString("ERR wrong number of arguments for 'strlen' command"))
 	}
@@ -639,11 +639,19 @@ func handleBitop(args []string, w io.Writer) error {
 	}
 
 	keys := args[3:]
-	n, err := rStore.Bitop(op, args[2], keys)
+	n, err := rStore.BitOp(op, args[2], keys)
 
 	if err != nil {
 		return reply(w, respErrorString(err.Error()))
 	}
 
 	return reply(w, respInt(n))
+}
+
+func handleGeoAdd(args []string, w io.Writer) error {
+	if len(args) < 5 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'geoadd' command"))
+	}
+
+	return reply(w, respInt(1))
 }

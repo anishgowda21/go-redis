@@ -85,7 +85,7 @@ func (s *Store) GetBit(key string, offset int) (int, error) {
 
 }
 
-func (s *Store) Strlen(key string) (int, error) {
+func (s *Store) StrLen(key string) (int, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -108,7 +108,7 @@ func (s *Store) Strlen(key string) (int, error) {
 	return len(str), nil
 }
 
-func (s *Store) Bitcount(key string, start, end int, unit string) (int, error) {
+func (s *Store) BitCount(key string, start, end int, unit string) (int, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -170,7 +170,7 @@ func (s *Store) Bitcount(key string, start, end int, unit string) (int, error) {
 	return count, nil
 }
 
-func (s *Store) Bitop(op, dest string, keys []string) (int, error) {
+func (s *Store) BitOp(op, dest string, keys []string) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
