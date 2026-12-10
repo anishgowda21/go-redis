@@ -1,33 +1,23 @@
-[![progress-banner](https://backend.codecrafters.io/progress/redis/8f326fc9-18e2-41ba-836f-a17a1fcb372c)](https://app.codecrafters.io/users/phantom2152?r=2qF)
+# Redis Server in Go
 
-This is a starting point for Go solutions to the
-["Build Your Own Redis" Challenge](https://codecrafters.io/challenges/redis).
+A simple Redis-compatible server written in Go. It was built while following the
+["Build Your Own Redis" challenge](https://codecrafters.io/challenges/redis) by
+[CodeCrafters](https://codecrafters.io).
 
-In this challenge, you'll build a toy Redis clone that's capable of handling
-basic commands like `PING`, `SET` and `GET`. Along the way we'll learn about
-event loops, the Redis protocol and more.
+## Features
+- RESP protocol parsing and encoding
+- Strings with expiry: `SET` (`PX`/`EX`), `GET`, `INCR`, `STRLEN`
+- Lists: `RPUSH`, `LPUSH`, `LRANGE`, `LLEN`, `LPOP`, `BLPOP`
+- Streams: `XADD` (with auto-generated IDs), `XRANGE`, `XREAD` (with `BLOCK`)
+- Sorted sets: `ZADD`, `ZRANK`, `ZRANGE`, `ZCARD`, `ZSCORE`, `ZREM`
+- Geospatial: `GEOADD`, `GEOPOS`, `GEODIST`, `GEOSEARCH`
+- Transactions: `MULTI`, `EXEC`, `DISCARD`, `WATCH`, `UNWATCH`
+- Pub/Sub: `SUBSCRIBE`, `UNSUBSCRIBE`, `PUBLISH`
+- Replication: handshake, command propagation, `REPLCONF GETACK`, `WAIT`
+- Persistence: RDB loading on startup (`KEYS`, `CONFIG GET`) and an append-only file
+- ACL basics: `ACL WHOAMI`, `ACL GETUSER`, `ACL SETUSER`, `AUTH`
+- Bitmaps: `SETBIT`, `GETBIT`, `BITCOUNT`, `BITOP`
 
-**Note**: If you're viewing this repo on GitHub, head over to
-[codecrafters.io](https://codecrafters.io) to try the challenge.
-
-# Passing the first stage
-
-The entry point for your Redis implementation is in `app/main.go`. Study and
-uncomment the relevant code, then run the command below to execute the tests on
-our servers:
-
-```sh
-codecrafters submit
-```
-
-That's all!
-
-# Stage 2 & beyond
-
-Note: This section is for stages 2 and beyond.
-
-1. Ensure you have `go (1.27)` installed locally
-1. Run `./your_program.sh` to run your Redis server, which is implemented in
-   `app/main.go`.
-1. Run `codecrafters submit` to submit your solution to CodeCrafters. Test
-   output will be streamed to your terminal.
+## Notes
+This is a learning project, not a production Redis replacement. It implements
+only a subset of Redis commands and behavior.
