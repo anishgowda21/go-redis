@@ -227,6 +227,10 @@ func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
 	}
 	cmd := strings.ToUpper(args[0])
 
+	if state.user == "" && cmd != "AUTH" {
+		return reply(w, respErrorString("NOAUTH Authentication required."))
+	}
+
 	if len(state.subs) > 0 {
 		switch cmd {
 		case "SUBSCRIBE", "UNSUBSCRIBE", "PSUBSCRIBE", "PUNSUBSCRIBE", "QUIT", "RESET":
@@ -409,6 +413,9 @@ func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
 		state.user = name
 		return reply(w, []byte("+OK\r\n"))
 
+	case cmd == "ACL" && len(args) >= 2 && strings.EqualFold(args[1], "WHOAMI"):
+		return reply(w, respBulkString(state.user))
+
 	case cmd == "REPLCONF" && len(args) >= 3 && strings.EqualFold(args[1], "GETACK") && state.masterConn != nil:
 		ack := respArray([]string{"REPLCONF", "ACK", strconv.Itoa(state.offset)})
 		_, err := state.masterConn.Write(ack)
@@ -427,6 +434,9 @@ func handleConnection(conn net.Conn) {
 	defer conn.Close()
 	reader := bufio.NewReader(conn)
 	state := &connState{conn: conn}
+	if defaultIsNopass() {
+		state.user = "default"
+	}
 	for {
 		err := handleResp(reader, conn, state)
 		if err != nil {

@@ -66,3 +66,9 @@ func setUser(args []string) []byte {
 	}
 	return respSimpleString("OK")
 }
+
+func defaultIsNopass() bool {
+	usersMu.RLock()
+	defer usersMu.RUnlock()
+	return len(users["default"].passwords) == 0
+}
