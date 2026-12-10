@@ -765,6 +765,12 @@ func handleACL(args []string, w io.Writer) error {
 	switch strings.ToUpper(args[1]) {
 	case "WHOAMI":
 		return reply(w, respBulkString("default"))
+	case "GETUSER":
+		out := []byte("*2\r\n")
+		out = append(out, respBulkString("flags")...)
+		out = append(out, respArray([]string{})...)
+		return reply(w, out)
+
 	default:
 		return reply(w, respErrorString("ERR unknown subcommand '"+args[1]+"'"))
 	}
