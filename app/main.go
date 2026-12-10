@@ -29,6 +29,7 @@ type connState struct {
 	masterConn net.Conn
 	offset     int
 	subs       map[string]struct{}
+	user       string
 }
 
 type serverConfig struct {
@@ -201,6 +202,8 @@ func run(cmd string, args []string, w io.Writer) error {
 		return handleGeoDist(args, w)
 	case "GEOSEARCH":
 		return handleGeoSearch(args, w)
+	case "ACL":
+		return handleACL(args, w)
 
 	default:
 		msg := fmt.Sprintf("ERR unknown command: '%s'", args[0])

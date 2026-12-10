@@ -757,3 +757,15 @@ func handleGeoSearch(args []string, w io.Writer) error {
 
 	return reply(w, respArray(res))
 }
+
+func handleACL(args []string, w io.Writer) error {
+	if len(args) < 2 {
+		return reply(w, respErrorString("ERR wrong number of arguments for 'acl' command"))
+	}
+	switch strings.ToUpper(args[1]) {
+	case "WHOAMI":
+		return reply(w, respBulkString("default"))
+	default:
+		return reply(w, respErrorString("ERR unknown subcommand '"+args[1]+"'"))
+	}
+}
