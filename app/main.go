@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"flag"
@@ -12,6 +13,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -55,8 +57,6 @@ type replica struct {
 	offset int
 }
 
-
-
 var (
 	replicasMu   sync.Mutex
 	replicas     []*replica
@@ -68,8 +68,6 @@ var (
 	subsMu      sync.Mutex
 	subscribers = map[string][]net.Conn{}
 )
-
-
 
 func propagate(args []string) {
 	data := respArray(args)
@@ -380,6 +378,36 @@ func handleResp(reader *bufio.Reader, w io.Writer, state *connState) error {
 		}
 
 		return nil
+
+	case cmd == "AUTH":
+		var name, pass string
+		switch len(args) {
+		case 2: // AUTH <password> means the default user
+			name, pass = "default", args[1]
+		case 3:
+			name, pass = args[1], args[2]
+		default:
+			return reply(w, respErrorString("ERR wrong number of arguments for 'auth' command"))
+		}
+
+		usersMu.RLock()
+		u, ok := users[name]
+		authed := false
+		if ok {
+			if len(u.passwords) == 0 { // nopass: any password works
+				authed = true
+			} else {
+				sum := sha256.Sum256([]byte(pass))
+				authed = slices.Contains(u.passwords, hex.EncodeToString(sum[:]))
+			}
+		}
+		usersMu.RUnlock()
+
+		if !authed {
+			return reply(w, respErrorString("WRONGPASS invalid username-password pair or user is disabled."))
+		}
+		state.user = name
+		return reply(w, []byte("+OK\r\n"))
 
 	case cmd == "REPLCONF" && len(args) >= 3 && strings.EqualFold(args[1], "GETACK") && state.masterConn != nil:
 		ack := respArray([]string{"REPLCONF", "ACK", strconv.Itoa(state.offset)})

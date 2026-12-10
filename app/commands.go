@@ -780,4 +780,5 @@ func handleACL(args []string, w io.Writer) error {
 	default:
 		return reply(w, respErrorString("ERR unknown subcommand '"+args[1]+"'"))
 	}
+
 }
