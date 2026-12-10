@@ -476,7 +476,7 @@ func main() {
 			}
 			defer conn.Close()
 
-			state := &connState{masterConn: conn}
+			state := &connState{masterConn: conn, user: "default"}
 			for {
 				if err := handleResp(reader, io.Discard, state); err != nil {
 					return
