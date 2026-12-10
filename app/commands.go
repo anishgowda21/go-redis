@@ -766,9 +766,11 @@ func handleACL(args []string, w io.Writer) error {
 	case "WHOAMI":
 		return reply(w, respBulkString("default"))
 	case "GETUSER":
-		out := []byte("*2\r\n")
+		out := []byte("*4\r\n")
 		out = append(out, respBulkString("flags")...)
 		out = append(out, respArray([]string{"nopass"})...)
+		out = append(out, respBulkString("passwords")...)
+		out = append(out, respArray([]string{})...)
 		return reply(w, out)
 
 	default:
