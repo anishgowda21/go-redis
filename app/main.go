@@ -55,6 +55,8 @@ type replica struct {
 	offset int
 }
 
+
+
 var (
 	replicasMu   sync.Mutex
 	replicas     []*replica
@@ -66,6 +68,8 @@ var (
 	subsMu      sync.Mutex
 	subscribers = map[string][]net.Conn{}
 )
+
+
 
 func propagate(args []string) {
 	data := respArray(args)

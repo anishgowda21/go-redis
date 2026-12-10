@@ -760,18 +760,22 @@ func handleGeoSearch(args []string, w io.Writer) error {
 
 func handleACL(args []string, w io.Writer) error {
 	if len(args) < 2 {
-		return reply(w, respErrorString("ERR wrong number of arguments for 'acl' command"))
+		return reply(w, respErrorString("ERR wrong number of arguments for 'acl|getuser' command"))
 	}
+
 	switch strings.ToUpper(args[1]) {
 	case "WHOAMI":
 		return reply(w, respBulkString("default"))
 	case "GETUSER":
-		out := []byte("*4\r\n")
-		out = append(out, respBulkString("flags")...)
-		out = append(out, respArray([]string{"nopass"})...)
-		out = append(out, respBulkString("passwords")...)
-		out = append(out, respArray([]string{})...)
-		return reply(w, out)
+		if len(args) != 3 {
+			return reply(w, respErrorString("ERR wrong number of arguments for 'acl|getuser' command"))
+		}
+		return reply(w, getUser(args[2]))
+	case "SETUSER":
+		if len(args) < 3 {
+			return reply(w, respErrorString("ERR wrong number of arguments for 'acl|setuser' command"))
+		}
+		return reply(w, setUser(args[2:]))
 
 	default:
 		return reply(w, respErrorString("ERR unknown subcommand '"+args[1]+"'"))
